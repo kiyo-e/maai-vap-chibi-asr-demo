@@ -145,6 +145,8 @@ uv run python fixture.py                      # npm test の照合データを�
 
 ## ライセンス
 
+このリポジトリのコードは [MIT](LICENSE) です。使っているモデルとライブラリ、サンプル音声には、それぞれのライセンスが適用されます。
+
 | もの | ライセンス |
 |---|---|
 | MaAI、VAP v3 small(jp_kyoto) | MIT |
@@ -155,4 +157,4 @@ uv run python fixture.py                      # npm test の照合データを�
 サンプル音声 `public/samples/dialogue.wav` は、MaAIのリポジトリの `example/wav_sample/jpn_sumida_16k.wav` から14.0〜41.7秒を抜き出したものです。
 実在の話者の声です。リポジトリのLICENSEはMITですが、音声だけに向けた記載は見当たりません。
 
-全文は [public/licenses.txt](public/licenses.txt) にあります。同じv3 smallでも `lang="jp"` 版(`maai-kyoto/vap_jp`)はCC BY-NC-ND 4.0で、変換したものを配れません。
+これらの全文は [public/licenses.txt](public/licenses.txt) にあります。同じv3 smallでも `lang="jp"` 版(`maai-kyoto/vap_jp`)はCC BY-NC-ND 4.0で、変換したものを配れません。

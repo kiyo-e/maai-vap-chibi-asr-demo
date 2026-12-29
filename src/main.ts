@@ -11,7 +11,7 @@ const settings: Settings = { ...DEFAULTS, contextSeconds: 5 };
 
 // ---------------------------------------------------------------- 画面の状態
 
-/** ready: 開始前 / loading: 読み込み中 / live: 音声を処理中 / done: 停止後。どこを見せるかはCSSで決める。 */
+/** ready: 開始前 / loading: ダウンロード・準備中 / live: 音声を処理中 / done: 停止後。表示の切り替えはCSSで行う。 */
 type State = "ready" | "loading" | "live" | "done";
 const show = (state: State) => { document.body.dataset.state = state; };
 const status = (text: string) => { $("status").textContent = text; };
@@ -22,8 +22,8 @@ function fail(message: string) {
 }
 
 const CAPTIONS = {
-  dialogue: "帯は、次の0.7秒にどちらが話すかの予測(p_now)です。秒数は、あなたが話し終わってからAIが返事をするまでの時間です。",
-  solo: "帯は、このあともまだ話し続けるかの予測(p_now)です。秒数は、声が途切れてから区切るまでに待った時間、破線は、無音0.6秒で切る方式なら切れていた所です。",
+  dialogue: "帯は、次の0.7秒にどちらが話すかの予測(p_now)です。秒数は、話し終わってからAIが応答するまでの時間です。",
+  solo: "帯は、このあとも話し続けるかの予測(p_now)です。秒数は無音になってから発話を区切るまでの待機時間、破線は無音0.6秒で固定して区切った場合の位置です。",
 };
 const score = new Score($<HTMLCanvasElement>("score"), $("tooltip"));
 let data: ScoreData = emptyScore(true);
@@ -34,11 +34,11 @@ function showScore(next: ScoreData) {
   $("caption").textContent = CAPTIONS[next.dialogue ? "dialogue" : "solo"];
 }
 
-/** 始める前は、このページで実際に処理した会話の記録を見せる。 */
+/** 開始前は、このページで実際に処理した会話の記録を表示する。 */
 function showExample() {
   const points = example.points.map(([pNow, pFuture, vad, peak, otherPeak]) => ({ pNow, pFuture, vad, peak, otherPeak }));
   score.show({ ...example, points, spans: example.spans as Span[], held: [] }, false);
-  $("caption").textContent = `動作例(合成音声で話しかけたときの、このページでの記録)。${CAPTIONS.dialogue}`;
+  $("caption").textContent = `動作例: このページに合成音声で話しかけたときの記録です。${CAPTIONS.dialogue}`;
 }
 
 // ---------------------------------------------------------------- モデル(Worker)
@@ -46,7 +46,7 @@ function showExample() {
 let vap: Worker;
 let asr: Worker;
 let talker: Worker;
-/** 読み込みを始めたモデル。使えるようになると true。 */
+/** 読み込みが完了したモデル。使えるようになると true。 */
 const started = { base: false, talk: false };
 let models: Promise<void> | null = null;
 let talkModels: Promise<void> | null = null;
@@ -68,14 +68,14 @@ function ready<M extends Loading | { type: string }>(part: Part, worker: Worker,
       } else handle(message as Exclude<M, Loading>);
     };
     worker.onerror = (event) => {
-      const message = event.message || "Workerを起動できませんでした";
+      const message = event.message || "バックグラウンド処理を起動できませんでした。";
       reject(new Error(message));
       fail(message);
     };
   });
 }
 
-/** VAPとASR。最初に音声を流すときに1度だけ、別々のWorkerに読み込む。 */
+/** VAPとASRのモデル。初回利用時に1度だけ、別々のWorkerに読み込む。 */
 function loadModels(): Promise<void> {
   models ??= (async () => {
     vap = new Worker(new URL("./vap/worker.ts", import.meta.url), { type: "module" });
@@ -94,7 +94,7 @@ function loadModels(): Promise<void> {
   return models;
 }
 
-/** 会話と読み上げのモデル。「AIと話す」を最初に押したときに1度だけ読み込む。 */
+/** 会話と読み上げのモデル。「AIと話す」の初回利用時に1度だけ読み込む。 */
 function loadTalkModels(): Promise<void> {
   talkModels ??= (async () => {
     talker = new Worker(new URL("./talk/worker.ts", import.meta.url), { type: "module" });
@@ -109,32 +109,32 @@ function loadTalkModels(): Promise<void> {
   return talkModels;
 }
 
-// ---------------------------------------------------------------- 読み込む量と進み具合
+// ---------------------------------------------------------------- ダウンロード容量と進捗
 
-/** モデルごとの、まだこのブラウザにないバイト数と、受信したバイト数。 */
+/** モデルごとの未ダウンロードのバイト数と、受信済みのバイト数。 */
 const missing = new Map<Part, number>();
 const received = new Map<Part, number>();
 let wanted: Part[] = [];
 const total = (parts: Part[]) => parts.reduce((sum, part) => sum + (missing.get(part) ?? bytesOf(part)), 0);
 
 const WAYS = {
-  talk: { parts: ["vap", "asr", "talk"] as Part[], start: "話し始める" },
+  talk: { parts: ["vap", "asr", "talk"] as Part[], start: "会話を始める" },
   scribe: { parts: ["vap", "asr"] as Part[], start: "サンプル音声で試す" },
 };
 
-/** 押す前に、読み込む量が分かるようにする。保存済みの分は引く。 */
+/** 開始前にダウンロード容量を表示する。ブラウザに保存済みの分は差し引く。 */
 async function showCosts() {
   await Promise.all((["vap", "asr", "talk"] as Part[]).map(async (part) => missing.set(part, await missingBytes(part))));
   for (const [way, { parts, start }] of Object.entries(WAYS)) {
     const left = megabytes(total(parts));
     const whole = parts.every((part) => missing.get(part) === bytesOf(part));
-    $(`${way}-lead`).textContent = !left ? "モデル" : whole ? "最初に1回だけ読み込む量" : "あと読み込む量";
-    $(`${way}-size`).textContent = left ? `約${left} MB` : "読み込み済み";
+    $(`${way}-lead`).textContent = !left ? "モデル" : whole ? "初回ダウンロード容量" : "残りのダウンロード容量";
+    $(`${way}-size`).textContent = left ? `約${left} MB` : "ダウンロード済み";
     $(`${way}-size`).parentElement!.classList.toggle("kept", !left);
     $(`${way}-note`).textContent = left
-      ? "通信量が多いので、Wi-Fiでの利用をおすすめします。"
-      : "ブラウザに保存した分を使うので、すぐ始められます。";
-    $(way === "talk" ? "talk" : "sample").textContent = left ? `約${left} MBを読み込んで${start}` : start;
+      ? "通信量が大きいため、Wi-Fi環境での利用をおすすめします。"
+      : "ブラウザに保存済みのモデルを使うため、すぐに始められます。";
+    $(way === "talk" ? "talk" : "sample").textContent = left ? `${start} (約${left} MB)` : start;
   }
 }
 
@@ -143,14 +143,14 @@ function showProgress() {
   const now = wanted.reduce((sum, part) => sum + Math.min(received.get(part) ?? 0, missing.get(part) ?? 0), 0);
   const preparing = all === 0 || now >= all * 0.999;
   $<HTMLProgressElement>("progress").value = all ? now / all : 1;
-  $("loading-title").textContent = preparing ? "モデルを準備しています" : "モデルを読み込んでいます";
+  $("loading-title").textContent = preparing ? "モデルを準備中" : "モデルをダウンロード中";
   $("loading-size").textContent = all ? `${megabytes(now)} / ${megabytes(all)} MB` : "";
 }
 
 class Cancelled extends Error {}
 let cancel = () => {};
 
-/** 必要なモデルがそろうまで待つ。「やめる」が押されたら、読み込み途中のWorkerを終わらせる。 */
+/** 必要なモデルがそろうまで待つ。「キャンセル」が押されたら、読み込み途中のWorkerを終了する。 */
 async function prepare(talking: boolean) {
   wanted = talking ? WAYS.talk.parts : WAYS.scribe.parts;
   if (started.base && (started.talk || !talking)) return;
@@ -187,13 +187,13 @@ let latest: Source | null = null;
 async function start(source: Source) {
   latest = source;
   fail("");
-  // 読み込みを待つとクリックの効力が切れて音を出せなくなるため、先に作っておく
+  // 読み込みを待つとユーザー操作の有効期限が切れて音を出せなくなるため、先に作っておく
   const audio = (context = new AudioContext());
   void audio.resume();
   try {
     if (source.kind !== "file") {
-      // 加工された音はVAPとASRの学習時の音から離れるので、音量の自動調整だけ使う。
-      // 会話では、スピーカーから出たAIの声を自分への返事と取り違えないよう、エコーも消す
+      // 加工された音はVAPとASRの学習時の音から離れるため、音量の自動調整だけを使う。
+      // 会話時は、スピーカーから出たAIの音声を自分への返答と取り違えないよう、エコー除去も有効にする
       microphone = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: source.kind === "talk", noiseSuppression: false, autoGainControl: true },
       });
@@ -208,10 +208,10 @@ async function start(source: Source) {
     } else {
       const player = audio.createBufferSource();
       player.buffer = await audio.decodeAudioData(await source.data()).catch(() => {
-        throw new Error(`${source.name}を音声として読めませんでした。別のファイルを選んでください。`);
+        throw new Error(`${source.name}を音声ファイルとして読み込めませんでした。別のファイルを選択してください。`);
       });
       player.connect(audio.destination);
-      // 最後の発話が区切られるまで、無音を流してから止める
+      // 最後の発話が区切られるまで、無音を流してから停止する
       player.onended = () => { ending = setTimeout(stop, (settings.maxWait + 0.6) * 1000); };
       play = () => player.start();
       node = player;
@@ -227,7 +227,7 @@ async function start(source: Source) {
     capture.port.postMessage(port1, [port1]);
     play();
     show("live");
-    status(source.kind === "talk" ? "どうぞ話しかけてください" : source.kind === "mic" ? "聞いています" : `${source.name}を再生しています`);
+    status(source.kind === "talk" ? "どうぞ話しかけてください" : source.kind === "mic" ? "音声を認識しています" : `${source.name}を再生しています`);
   } catch (error) {
     closeAudio();
     show("ready");
@@ -235,7 +235,7 @@ async function start(source: Source) {
   }
 }
 
-/** 音を止める。届いている分をVAPが処理し終えると "stopped" が返り、次を始められるようになる。 */
+/** 音声を停止する。届いている分をVAPが処理し終えると "stopped" が返り、次を開始できるようになる。 */
 function stop() {
   closeAudio();
   post({ type: "stop" });
@@ -256,9 +256,9 @@ function closeAudio() {
 
 function describe(error: unknown): string {
   if (error instanceof DOMException && error.name === "NotAllowedError") {
-    return "マイクを使えませんでした。ブラウザの設定でこのページにマイクを許可してから、もう一度始めてください。マイクなしでも、サンプル音声は試せます。";
+    return "マイクの使用が許可されていません。ブラウザの設定でマイクへのアクセスを許可してから、もう一度お試しください。マイクなしでも、サンプル音声は試せます。";
   }
-  if (error instanceof DOMException && error.name === "NotFoundError") return "マイクが見つかりません。マイクなしでも、サンプル音声は試せます。";
+  if (error instanceof DOMException && error.name === "NotFoundError") return "マイクが見つかりませんでした。マイクなしでも、サンプル音声は試せます。";
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -270,7 +270,7 @@ let nods: { sounds: { text: string; samples: Float32Array<ArrayBuffer> }[]; rate
 let origin = 0;
 let userEnd = 0;
 const frameAt = (time: number) => (time - origin) / FRAME_SECONDS;
-/** 返答の番号 → できた文。声が鳴り始めるまでは画面に出さない。 */
+/** 返答の番号 → 生成した文。音声が鳴り始めるまでは画面に表示しない。 */
 const drafts = new Map<number, string[]>();
 let answer: { request: number; row: Row; text: string; delay: number } | null = null;
 
@@ -315,7 +315,7 @@ function act(actions: Action[]) {
       toTalk({ type: "cancel" });
       conversation.aiFinished(voice.stop());
       hushSpans();
-      showAnswer("、割り込まれて停止");
+      showAnswer(" (割り込みで中断しました)");
       answer = null;
     } else if (nods) {
       voice.nod({ ...nods.sounds[nods.next++ % nods.sounds.length], rate: nods.rate });
@@ -323,7 +323,7 @@ function act(actions: Action[]) {
   }
 }
 
-/** AIの声を止めた時点で、譜面のAIの言葉も切る。まだ鳴っていない文は消す。 */
+/** AIの音声を停止した時点で、タイムライン上のAIの発話も切る。まだ再生していない文は削除する。 */
 function hushSpans() {
   const now = data.points.length;
   data.spans = data.spans.filter(({ lane, first }) => lane === "own" || first < now);
@@ -351,7 +351,7 @@ function fromTalk(message: Exclude<FromTalk, Loading>) {
 function showAnswer(note: string) {
   if (!answer) return;
   answer.row.text.textContent = answer.text;
-  answer.row.meta.textContent = `${answer.delay.toFixed(2)}秒で返事${note}`;
+  answer.row.meta.textContent = `応答時間 ${answer.delay.toFixed(2)}秒${note}`;
   follow();
 }
 
@@ -368,7 +368,7 @@ interface Row {
   meta: HTMLElement;
 }
 const timing = { vap: 0, asrMs: 0, asrSeconds: 0, talk: [] as number[], delays: [] as number[] };
-/** 発話の番号 → 一覧の行と、譜面の言葉。 */
+/** 発話の番号 → 会話履歴の行と、タイムライン上の発話。 */
 const rows = new Map<number, Row & { span: Span }>();
 /** 話している途中の発話。 */
 let live: { id: number; span: Span } | null = null;
@@ -415,8 +415,8 @@ function fromVap(message: Exclude<FromVap, Loading>) {
       if (role !== "nod") userEnd = span.last;
       if (!data.dialogue && event.reason === "vap") data.waits.push({ frame: span.last, seconds: event.waited });
       const row = addRow("own");
-      const note = role === "nod" ? "相槌とみなして、AIは話を続行" : explain(event);
-      row.text.textContent = span.text || "認識しています";
+      const note = role === "nod" ? "あいづちと判断し、AIは話し続けました" : explain(event);
+      row.text.textContent = span.text || "認識中...";
       row.text.classList.add("pending");
       row.meta.textContent = note;
       rows.set(id, { ...row, span });
@@ -453,15 +453,15 @@ function fromAsr(message: Exclude<FromAsr, Loading>) {
 
 function explain({ reason, waited, pNow, heldPauses }: Cut): string {
   const why = {
-    vap: `${waited.toFixed(2)}秒待って区切り(p_now ${pNow.toFixed(2)})`,
-    length: "長くなったため途中で区切り",
-    stop: "停止したため区切り",
+    vap: `${waited.toFixed(2)}秒待って区切りました (p_now ${pNow.toFixed(2)})`,
+    length: "話が長くなったので途中で区切りました",
+    stop: "停止したため区切りました",
   }[reason];
-  return heldPauses ? `${why}、0.6秒以上の間を${heldPauses}回つないだ` : why;
+  return heldPauses ? `0.6秒以上の無音${heldPauses}回は区切らず、${why}` : why;
 }
 
 const list = $("transcript");
-/** 一覧の最新の行を追いかけているか。上へ戻して読んでいる間は追いかけない。 */
+/** 会話履歴の最新の行に自動スクロールしているか。上にスクロールして読んでいる間は追従しない。 */
 let following = true;
 const follow = () => { if (following) list.scrollTop = list.scrollHeight; };
 list.onscroll = () => { following = list.scrollHeight - list.scrollTop - list.clientHeight < 40; };
@@ -483,11 +483,11 @@ function addRow(lane: Span["lane"]): Row {
 }
 
 function showSpeed(behind: number) {
-  const parts = [`VAPは80ミリ秒の音声を${timing.vap.toFixed(1)}ミリ秒で処理`];
-  if (timing.asrMs) parts.push(`chibi-asrは実時間の${Math.round((timing.asrSeconds * 1000) / timing.asrMs)}倍速`);
-  if (timing.talk.length) parts.push(`返事の最初の一声は${Math.round(median(timing.talk))}ミリ秒で用意`);
-  if (behind > 0.5) parts.push(`処理が${behind.toFixed(1)}秒遅れています`);
-  $("speed").textContent = parts.join("、");
+  const parts = [`VAP: 80ミリ秒の音声を${timing.vap.toFixed(1)}ミリ秒で処理`];
+  if (timing.asrMs) parts.push(`chibi-asr: リアルタイムの${Math.round((timing.asrSeconds * 1000) / timing.asrMs)}倍速`);
+  if (timing.talk.length) parts.push(`返答の最初の音声: ${Math.round(median(timing.talk))}ミリ秒で生成`);
+  if (behind > 0.5) parts.push(`処理の遅れ: ${behind.toFixed(1)}秒`);
+  $("speed").textContent = parts.join(" / ");
 }
 
 // ---------------------------------------------------------------- 操作
@@ -533,7 +533,7 @@ function bindSettings() {
   label();
 }
 
-// 開発中だけ、譜面の中身を取り出せるようにする。動作例(src/ui/example.json)はこれで記録した
+// 開発中だけ、タイムラインのデータを取り出せるようにする。動作例(src/ui/example.json)はこれで記録した
 if (import.meta.env.DEV) Object.assign(globalThis, { scoreData: () => data });
 
 bindSettings();

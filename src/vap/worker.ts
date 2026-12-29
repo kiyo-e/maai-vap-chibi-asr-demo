@@ -1,4 +1,4 @@
-/** 音声を受け取り、VAPで区切りを決め、区切った発話をASRのWorkerへ渡す。 */
+/** 音声を受け取り、VAPで区切りを判定し、区切った発話をASRのWorkerへ渡す。 */
 import * as ort from "onnxruntime-web/wasm";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import modelUrl from "../assets/vap_v3_small_mc_jp_kyoto.onnx?url";
@@ -9,34 +9,34 @@ import { SITE_BYTES } from "../sizes.ts";
 import { DEFAULTS, Endpointer, FRAME_SECONDS } from "./endpointer.ts";
 import { CACHE, HOP, VapStream } from "./stream.ts";
 
-/** 発話の前後に付け足して認識に回すフレーム数(320 ms)。 */
+/** 発話の前後に付け足して認識に渡すフレーム数(320 ms)。 */
 const MARGIN = 4;
 
 const post = (message: FromVap) => postMessage(message);
 const toAsr = (message: VapToAsr) => asr.postMessage(message, "samples" in message ? [message.samples.buffer] : []);
 
-/** 無音の助走を済ませた状態。録音のたびに、ここから複製して始める。 */
+/** 録音開始前の無音入力を済ませた状態。録音のたびに、ここから複製して始める。 */
 let primed: VapStream;
 let asr: MessagePort;
 let settings: Settings = { ...DEFAULTS, contextSeconds: 5 };
 let recording: Recording | null = null;
 let utterances = 0;
-/** 音声・停止・開始を届いた順に1つずつ処理するための列。 */
+/** 音声・停止・開始を届いた順に1つずつ処理するためのキュー。 */
 let tail: Promise<void> = Promise.resolve();
 
 class Recording {
   readonly endpointer = new Endpointer(settings);
   readonly stream = primed.fork();
-  /** 自分の音とAIの音。 */
+  /** 自分の音声とAIの音声。 */
   private readonly inputs: { resampler: Resampler; pending: Float32Array }[];
   private readonly audio: MessagePort;
   private readonly drafts: boolean;
   private origin: number | null = null;
   private waiting = 0;
-  /** 認識に回すために残してある直近のフレームと、その先頭の番号。 */
+  /** 認識に渡すために保持している直近のフレームと、その先頭のフレーム番号。 */
   private frames: Float32Array[] = [];
   private oldest = 0;
-  /** すでに認識に回した最後のフレーム。 */
+  /** すでに認識に渡した最後のフレーム番号。 */
   private used = -1;
 
   constructor(audio: MessagePort, rate: number, drafts: boolean) {
@@ -108,7 +108,7 @@ class Recording {
     }
   }
 
-  /** フレーム first〜last(両端を含む)の音声。前の発話に使った分と、まだ届いていない分は除く。 */
+  /** フレーム first〜last(両端を含む)の音声を切り出す。前の発話に使った分と、まだ届いていない分は除く。 */
   private slice(first: number, last: number): Float32Array {
     const from = Math.max(first, this.used + 1, this.oldest) - this.oldest;
     const frames = this.frames.slice(from, last - this.oldest + 1);

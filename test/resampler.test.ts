@@ -11,7 +11,7 @@ function tone(rate: number, hertz: number, chunk: number): Float32Array {
 }
 
 for (const rate of [48000, 44100, 24000, 8000]) {
-  test(`${rate} Hzの1 kHzの音を、位相も振幅も保って16 kHzにする`, () => {
+  test(`${rate} Hzの1 kHz正弦波を、位相と振幅を保って16 kHzに変換する`, () => {
     const output = tone(rate, 1000, 1024);
     assert.ok(Math.abs(output.length - 16000) < 100, `${output.length}サンプル`);
     let worst = 0;
@@ -20,11 +20,11 @@ for (const rate of [48000, 44100, 24000, 8000]) {
   });
 }
 
-test("届く長さが変わっても結果は同じ", () => {
+test("入力チャンクの長さが変わっても変換結果は同じになる", () => {
   assert.deepEqual(tone(48000, 440, 1024).slice(0, 15000), tone(48000, 440, 333).slice(0, 15000));
 });
 
-test("8 kHzを超える音は折り返さずに消える", () => {
+test("8 kHzを超える成分は折り返しを起こさずに減衰する", () => {
   const output = tone(48000, 11000, 1024).subarray(200, -200);
   assert.ok(Math.max(...output) < 0.01);
 });

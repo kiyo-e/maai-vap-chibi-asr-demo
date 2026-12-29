@@ -1,5 +1,5 @@
 // 2つの入力(0: マイクや音声ファイル、1: AIの声)を約20 msずつまとめ、渡されたMessagePort(VAPのWorker)へ直接送る。
-// 何もつながっていない間は無音を送る(ファイルの終わりでも、最後の区切りまで時間が進むように)。
+// 何も接続されていない間は無音を送る(ファイルの末尾でも、最後の区切りまで時間が進むように)。
 const SIZE = 1024;
 
 class Capture extends AudioWorkletProcessor {

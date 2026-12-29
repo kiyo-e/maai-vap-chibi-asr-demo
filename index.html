@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>VAP会話デモ — MaAI VAP v3 small</title>
-    <meta name="description" content="話し終わりを予測するVAPが返事のタイミングを決める、ブラウザだけで動く音声会話と文字起こしのデモです。" />
+    <meta name="description" content="話し終わりを予測するVAPが応答のタイミングを決める、ブラウザだけで動く音声会話と文字起こしのデモです。" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23f47230' d='M1 2h14v5l-6 2-3-3-5 2z'/><path fill='%23257de0' d='M1 8.500l5-2 3 3 6-2V14H1z'/></svg>" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -12,24 +12,24 @@
     <header>
       <h1>VAP会話デモ</h1>
       <p class="lead">
-        相手が話し終わりそうかを予測するVAP(MaAI VAP v3 small)が、返事のタイミングを決めます。音声認識も返事も読み上げもこのブラウザの中で動き、音声はどこにも送信しません。
+        話し終わりを予測するVAP(MaAI VAP v3 small)が、応答のタイミングを決めます。音声認識・返答の生成・読み上げはすべてブラウザ内で処理され、音声が外部に送信されることはありません。
       </p>
     </header>
 
     <main>
       <p id="error" role="alert" hidden></p>
-      <section class="ways" aria-label="始め方">
+      <section class="ways" aria-label="モード選択">
         <div class="way">
           <h2>AIと話す</h2>
-          <p>声で雑談できます。AIが話している途中で割り込んでも、相槌を打ってもかまいません。</p>
-          <p class="cost"><span id="talk-lead">最初に1回だけ読み込む量</span><b id="talk-size">約138 MB</b><span id="talk-note">通信量が多いので、Wi-Fiでの利用をおすすめします。</span></p>
-          <button id="talk" class="primary" type="button">話し始める</button>
-          <p class="hint">マイクを使います。AIの声をマイクが拾わないよう、イヤホンをつけてください。雑談用の小さなモデルなので、調べものや計算はできません。</p>
+          <p>声でAIと雑談できます。AIが話している途中で割り込んだり、あいづちを打ったりしても大丈夫です。</p>
+          <p class="cost"><span id="talk-lead">初回ダウンロード容量</span><b id="talk-size">約138 MB</b><span id="talk-note">通信量が大きいため、Wi-Fi環境での利用をおすすめします。</span></p>
+          <button id="talk" class="primary" type="button">会話を始める</button>
+          <p class="hint">マイクを使用します。AIの音声をマイクが拾わないよう、イヤホンをつけてください。雑談用の小さなモデルのため、調べものや計算はできません。</p>
         </div>
         <div class="way">
           <h2>文字起こしだけ試す</h2>
-          <p>VAPが区切った発話を、1つずつ文字にします。</p>
-          <p class="cost"><span id="scribe-lead">最初に1回だけ読み込む量</span><b id="scribe-size">約57 MB</b><span id="scribe-note">通信量が多いので、Wi-Fiでの利用をおすすめします。</span></p>
+          <p>VAPが区切った発話を、1つずつ文字起こしします。</p>
+          <p class="cost"><span id="scribe-lead">初回ダウンロード容量</span><b id="scribe-size">約57 MB</b><span id="scribe-note">通信量が大きいため、Wi-Fi環境での利用をおすすめします。</span></p>
           <button id="sample" type="button">サンプル音声で試す</button>
           <div class="others">
             <button id="mic" type="button">マイクで試す</button>
@@ -39,42 +39,42 @@
         </div>
       </section>
 
-      <section class="loading" aria-label="読み込み">
-        <p><b id="loading-title" role="status">モデルを読み込んでいます</b><span id="loading-size"></span></p>
+      <section class="loading" aria-label="モデルのダウンロード">
+        <p><b id="loading-title" role="status">モデルをダウンロード中</b><span id="loading-size"></span></p>
         <progress id="progress" max="1" value="0" aria-labelledby="loading-title"></progress>
-        <p class="hint">次からは、ブラウザに保存した分を使います。途中でやめても、読み込み終わったモデルは残ります。</p>
-        <button id="cancel" type="button">やめる</button>
+        <p class="hint">次回からはブラウザに保存されたモデルを使います。途中でキャンセルしても、ダウンロード済みのモデルは残ります。</p>
+        <button id="cancel" type="button">キャンセル</button>
       </section>
 
       <section class="bar" aria-label="操作">
         <button id="stop" type="button">停止</button>
-        <button id="again" class="primary" type="button">もう一度</button>
-        <button id="back" type="button">始め方を選び直す</button>
+        <button id="again" class="primary" type="button">もう一度試す</button>
+        <button id="back" type="button">最初に戻る</button>
         <p id="status" role="status"></p>
-        <p class="delay">返事まで <b id="delay">–</b> 秒(中央値)</p>
+        <p class="delay">応答時間(中央値) <b id="delay">–</b> 秒</p>
       </section>
 
-      <section class="tape" aria-label="会話の譜面">
-        <canvas id="score" role="img" aria-label="話した言葉を時刻の順に並べ、次に誰が話すかの予測を帯で示した図。同じ言葉は、下の一覧でも読めます。"></canvas>
+      <section class="tape" aria-label="会話のタイムライン">
+        <canvas id="score" role="img" aria-label="話した言葉を時系列に並べ、次に誰が話すかの予測を帯で示したタイムライン。同じ内容は、下の会話履歴でも確認できます。"></canvas>
         <div id="tooltip" class="tooltip" hidden></div>
         <p id="caption"></p>
       </section>
 
-      <ol id="transcript" aria-label="会話の一覧" tabindex="0"></ol>
+      <ol id="transcript" aria-label="会話履歴" tabindex="0"></ol>
 
       <details>
-        <summary>待つ時間を調整する</summary>
+        <summary>待機時間の設定</summary>
         <div class="settings">
           <label>
-            <span>話し終わりと見たとき <output id="min-out"></output></span>
+            <span>話し終わりと予測したとき <output id="min-out"></output></span>
             <input id="min-wait" type="range" min="0.1" max="1" step="0.05" />
           </label>
           <label>
-            <span>まだ続くと見たとき <output id="max-out"></output></span>
+            <span>まだ続くと予測したとき <output id="max-out"></output></span>
             <input id="max-wait" type="range" min="0.5" max="3" step="0.1" />
           </label>
           <label>
-            <span>VAPが参照する過去</span>
+            <span>VAPが参照する時間</span>
             <select id="context">
               <option value="5">5秒</option>
               <option value="10">10秒</option>
@@ -82,7 +82,7 @@
             </select>
           </label>
           <p>
-            声が途切れてから区切るまでの時間は、p_nowに応じてこの2つの間で変わります。いま黙ると<b id="wait">–</b>秒で区切ります。独話が続くとVAPは「まだ続く」に寄りやすいため、参照する過去は5秒を初期値にしています。
+            無音になってから発話を区切るまでの時間は、p_nowに応じてこの2つの間で変わります。いま無音になると<b id="wait">–</b>秒で区切ります。1人で話し続けるとVAPは「まだ続く」と予測しやすいため、参照する時間は初期値で5秒にしています。
           </p>
         </div>
       </details>

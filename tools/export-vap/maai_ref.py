@@ -1,6 +1,6 @@
-"""MaAI本家のコードと公開重みを固定リビジョンで取得し、VapV3を読み込む。
+"""MaAI本家のコードと公開されている重みを固定リビジョンで取得し、VapV3を読み込む。
 
-maaiパッケージの __init__ はマイクやGUIの依存を読み込むため実行せず、必要なサブモジュールだけを使う。
+maaiパッケージの __init__ はマイクやGUI向けの依存を読み込むため実行せず、必要なサブモジュールだけを使う。
 """
 import pickle
 import subprocess
@@ -41,7 +41,7 @@ def import_v3():
 
 
 class _TensorsOnly(pickle.Unpickler):
-    """CPCの重みは旧pickle形式で weights_only=True が使えないため、テンソルの復元に要る型だけを許す。"""
+    """CPCの重みは旧pickle形式で weights_only=True が使えないため、テンソルの復元に必要な型だけを許可する。"""
 
     ALLOWED = {("collections", "OrderedDict"), ("torch._utils", "_rebuild_tensor"), ("torch._utils", "_rebuild_tensor_v2")}
 

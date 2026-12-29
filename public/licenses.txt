@@ -1,6 +1,6 @@
-このサイトが配布している、または実行時に読み込むソフトウェアとモデルのライセンスです。
+このサイトで配布している、または実行時にダウンロードするソフトウェアおよびモデルのライセンス一覧です。
 
-==== MaAI (VAP v3 small, maai-kyoto/vap_jp_kyoto をONNXに変換。サンプル音声 dialogue.wav は同リポジトリ example/wav_sample の抜粋で、音声だけに向けた個別の記載はない) ====
+==== MaAI (VAP v3 small。maai-kyoto/vap_jp_kyoto をONNXに変換。サンプル音声 dialogue.wav は同リポジトリ example/wav_sample の抜粋で、音声データ単体に向けた個別の記載はなし) ====
 
 MIT License
 
@@ -24,7 +24,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-==== chibi-runtime / chibi-asr / chibi-tts / chibi-yomi / chibi-llm (chibi-llm は LLM-jp の llm-jp-3-150m-instruct3 を微調整し、語彙を絞ったもの) ====
+==== chibi-runtime / chibi-asr / chibi-tts / chibi-yomi / chibi-llm (chibi-llm は LLM-jp の llm-jp-3-150m-instruct3 をファインチューニングし、語彙を絞ったモデル) ====
 
 
                                  Apache License
@@ -229,7 +229,7 @@ SOFTWARE.
    See the License for the specific language governing permissions and
    limitations under the License.
 
-==== CPC_audio (VAPのONNXに含まれるエンコーダの重み) ====
+==== CPC_audio (VAPのONNXモデルに含まれるエンコーダの重み) ====
 
 MIT License
 

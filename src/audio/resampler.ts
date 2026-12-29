@@ -3,9 +3,9 @@ export class Resampler {
   private readonly step: number;
   private readonly cutoff: number;
   private readonly half: number;
-  /** 未消費の入力。先頭 `half` サンプルは直前までの文脈。 */
+  /** 未処理の入力。先頭 `half` サンプルは直前までの履歴。 */
   private buffer: Float32Array;
-  /** 次の出力の、buffer内での位置。 */
+  /** 次の出力に対応する buffer 内の位置。 */
   private position: number;
 
   constructor(inputRate: number, outputRate = 16000) {

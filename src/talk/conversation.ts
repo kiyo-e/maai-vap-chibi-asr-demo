@@ -1,6 +1,6 @@
 /**
- * 会話の進行。VAP・文字起こし・再生の出来事を受け取り、次にすることを返す。
- * 音やモデルには触れないので、これだけでテストできる。
+ * 会話の進行を管理する。VAP・文字起こし・音声再生からのイベントを受け取り、次のアクションを返す。
+ * 音声やモデルを直接扱わないため、単体でテストできる。
  */
 import type { CutReason } from "../vap/endpointer.ts";
 
@@ -10,26 +10,26 @@ export interface Message {
 }
 
 export type Action =
-  /** 返答を作り始める。前に頼んだ分は捨てる。声は "play" まで鳴らさない。 */
+  /** 返答の生成を開始する。前のリクエストは破棄し、"play" を受け取るまで音声を再生しない。 */
   | { type: "generate"; request: number; messages: Message[] }
   | { type: "cancel" }
-  /** 話している途中の文を先に読ませ、返答を作り始めるまでの時間を縮める。 */
+  /** 話している間の途中経過を事前入力しておき、返答の生成を始めるまでの時間を短縮する。 */
   | { type: "warm"; messages: Message[] }
   | { type: "play"; request: number }
-  /** AIの声を途中で止める。 */
+  /** AIの音声を途中で停止する。 */
   | { type: "hush" }
   | { type: "nod" };
 
-/** 区切られた発話の扱い。turn: 返事をする / nod: AIの話への相槌 / more: 続きを待つ / none: 停止 */
+/** 区切られた発話の扱い。turn: 返答する / nod: AIの発話へのあいづち / more: 続きを待つ / none: 停止 */
 export type Role = "turn" | "nod" | "more" | "none";
 
-/** AIの声に重なった有声フレームがこの数(0.48秒)に達したら、相槌ではなく割り込みとみなす。 */
+/** AIの音声に重なった有声フレームがこの数(0.48秒)に達したら、あいづちではなく割り込みとみなす。 */
 export const TAKEOVER = 6;
-/** 先読みや再生待ちの返答を捨てるのは、声がこの数だけ戻ってから。1フレームだけの揺れでは捨てない。 */
+/** 先読み中や再生待ちの返答は、有声フレームがこの数に達してから破棄する。1フレームだけの揺れでは破棄しない。 */
 const RESUMED = 2;
 /**
- * AIが相槌を打つ条件: 続けて話した長さ(1.6秒)、間の長さ(0.4秒)、「まだ続く」の確率。
- * 間に入った直後の確率はまだ高いので、早く打つと話し終わりにも打ってしまい、返事が遅れる。
+ * AIがあいづちを打つ条件: 続けて話した長さ(1.6秒)、間の長さ(0.4秒)、「まだ続く」の確率。
+ * 無音になった直後は確率がまだ高いため、早いタイミングで打つと話し終わりにもあいづちが出てしまい、返答が遅れる。
  */
 const NOD_AFTER = 20;
 const NOD_PAUSE = 5;
@@ -37,11 +37,11 @@ const NOD_P_NOW = 0.8;
 
 interface Reply {
   request: number;
-  /** この返答が答えている発話。 */
+  /** この返答の対象となる発話。 */
   text: string;
   released: boolean;
   sounding: boolean;
-  /** 頼んだあとに戻ってきた有声フレームの数。 */
+  /** 生成をリクエストしたあとに検出された有声フレーム数。 */
   resumed: number;
 }
 
@@ -50,7 +50,7 @@ const plain = (text: string) => text.replace(/[、。！？!?\s]/g, "");
 
 export class Conversation {
   private readonly history: Message[] = [];
-  /** 区切られたが、まだ返事が声になっていない発話。 */
+  /** 区切られたものの、まだ返答が再生されていない発話。 */
   private unanswered = "";
   private reply: Reply | null = null;
   private requests = 0;
@@ -73,7 +73,7 @@ export class Conversation {
     this.open = false;
   }
 
-  /** 80 msごと。`voice` は、このフレームでユーザーが声を出しているか。 */
+  /** 80 msごとに呼ばれる。`voice` は、このフレームでユーザーが発声しているかを表す。 */
   frame(voice: boolean, pNow: number): Action[] {
     if (!this.open) return [];
     if (!voice) {
@@ -95,18 +95,18 @@ export class Conversation {
     return [{ type: "cancel" }];
   }
 
-  /** 話している途中の文字起こし。 */
+  /** 話している途中の文字起こしを受け取る。 */
   partial(text: string): Action[] {
     return text && !this.reply ? [{ type: "warm", messages: this.with(this.unanswered + text) }] : [];
   }
 
-  /** 声が途切れた時点までの文字起こし。話し終わりと決まる前に、返答を作り始める。 */
+  /** 無音になった時点までの文字起こしを受け取り、話し終わりが確定する前に返答の先読みを始める。 */
   draft(text: string): Action[] {
     if (!text || this.aiSpeaking) return [];
     return this.ask(this.unanswered + text, false);
   }
 
-  /** 発話が区切られた。文字起こしは少し遅れて `heard` に届く。 */
+  /** 発話が区切られたときに呼ばれる。文字起こし結果は少し遅れて `heard` に届く。 */
   userCut(id: number, reason: CutReason): Role {
     this.open = false;
     const role = reason === "stop" ? "none" : this.aiSpeaking ? "nod" : reason === "length" ? "more" : "turn";
@@ -120,7 +120,7 @@ export class Conversation {
     if (role === "nod" || role === "none" || role === undefined) return [];
     this.unanswered += text;
     if (this.aiSpeaking) return [];
-    // 認識を待つ間にまた話し始めたら、続きと合わせて答える
+    // 認識結果を待つ間にまた話し始めたら、続きと合わせて返答する
     const goingOn = role === "more" || (this.open && this.voiced >= RESUMED);
     if (goingOn || !text) {
       if (!this.reply || this.reply.sounding) return [];
@@ -131,7 +131,7 @@ export class Conversation {
     return this.ask(this.unanswered, true);
   }
 
-  /** 返答の最初の声が鳴り始めた。 */
+  /** 返答の最初の音声が再生され始めたときに呼ばれる。 */
   aiStarted(request: number) {
     if (this.reply?.request !== request) return;
     this.reply.sounding = true;
@@ -140,7 +140,7 @@ export class Conversation {
     this.voiced = 0;
   }
 
-  /** 返答が終わった、または止められた。`spoken` は最後まで声になった文だけ。 */
+  /** 返答の再生が終わった、または途中で停止されたときに呼ばれる。`spoken` には最後まで再生された文だけが入る。 */
   aiFinished(spoken: string) {
     this.reply = null;
     this.add("assistant", spoken);

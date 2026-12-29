@@ -1,6 +1,6 @@
 /**
- * 会話の譜面。上に自分、下にAIの音声と言葉を、話した時刻の位置に配置する。間の帯は、
- * 次に話すのがどちらかというVAPの予測(p_now)を2色の割合で表す。
+ * 会話のタイムライン。上に自分、下にAIの音声と発話を、話した時刻の位置に配置する。
+ * 間の帯は、次にどちらが話すかというVAPの予測(p_now)を2色の割合で表す。
  */
 import { FRAME_SECONDS, type VapFrame } from "../vap/endpointer.ts";
 
@@ -8,7 +8,7 @@ export interface Point extends VapFrame {
   peak: number;
   otherPeak: number;
 }
-/** 言葉のまとまり。`first` と `last` はフレーム番号(小数でもよい)。話している途中なら `last` は null。 */
+/** 発話のまとまり。`first` と `last` はフレーム番号(小数でもよい)。話している途中なら `last` は null。 */
 export interface Span {
   lane: "own" | "ai";
   first: number;
@@ -16,13 +16,13 @@ export interface Span {
   text: string;
 }
 export interface ScoreData {
-  /** 相手(AI)がいるか。いなければ、自分の音声と帯だけを描画する。 */
+  /** 相手(AI)がいるか。いない場合は、自分の音声と帯だけを描く。 */
   dialogue: boolean;
   points: Point[];
   spans: Span[];
-  /** 待った秒数。`frame` は声が途切れたところ。 */
+  /** 待機した秒数。`frame` は無音になった位置。 */
   waits: { frame: number; seconds: number }[];
-  /** 無音0.6秒で切る方式なら切れていたところ。 */
+  /** 無音0.6秒で固定して区切る方式なら切れていた位置。 */
   held: number[];
 }
 
@@ -42,7 +42,7 @@ const HEIGHT = { solo: BAND.top + BAND.height + 6 + AXIS, dialogue: AI.text + LI
 
 const words = new Intl.Segmenter("ja", { granularity: "word" });
 
-/** 間を置かずに続く言葉(1つの返事の文同士)を1つにまとめる。 */
+/** 間を置かずに続く発話(1つの返答の文どうし)を1つにまとめる。 */
 function joined(spans: Span[]): Span[] {
   const result: Span[] = [];
   for (const span of spans) {
@@ -55,7 +55,7 @@ function joined(spans: Span[]): Span[] {
 
 export class Score {
   private data = emptyScore(true);
-  /** 動き続ける譜面か。動くときは、最新の言葉がはみ出る分の余白を右に残す。 */
+  /** リアルタイムに動くタイムラインか。動くときは、最新の発話が収まる余白を右側に残す。 */
   private moving = false;
   private readonly canvas: HTMLCanvasElement;
   private readonly tooltip: HTMLElement;
@@ -116,7 +116,7 @@ export class Score {
     const visible = Math.floor((width - LEFT - ahead) / DX);
     let start = Math.max(0, points.length - visible);
     if (!this.moving) {
-      // 止まっている譜面は、言葉の途中からにならないよう、自分の発話の先頭から表示する
+      // 静止表示のタイムラインは、発話の途中からにならないよう、自分の発話の先頭から見せる
       start = Math.max(0, ...spans.filter(({ lane, first }) => lane === "own" && first - 3 <= start).map(({ first }) => Math.floor(first) - 3));
       spans = spans.filter(({ first }) => first >= start);
       waits = waits.filter(({ frame }) => frame >= start);
@@ -153,7 +153,7 @@ export class Score {
       g.fillRect(x(i), BAND.top + split, DX + 0.5, BAND.height - split);
     }
 
-    // 声の大きさ(フレームごとの最大振幅)
+    // 音量(フレームごとの最大振幅)
     const bar = (peak: number) => Math.max(1, Math.min(1, peak * 1.6) * WAVE);
     for (let i = start; i < points.length; i++) {
       g.fillStyle = own;
@@ -163,7 +163,7 @@ export class Score {
       g.fillRect(x(i) + 0.5, AI.wave, DX - 1, bar(points[i].otherPeak));
     }
 
-    // 無音0.6秒で切る方式なら切れていたところ
+    // 無音0.6秒で固定して区切る方式なら切れていた位置
     g.strokeStyle = color("--ink");
     g.lineWidth = 1;
     g.setLineDash([3, 3]);
@@ -176,7 +176,7 @@ export class Score {
     }
     g.setLineDash([]);
 
-    // 声が途切れてから待った時間
+    // 無音になってから区切るまでの待機時間
     font(12, 600);
     g.textAlign = "left";
     for (const { frame, seconds } of waits) {
@@ -191,7 +191,7 @@ export class Score {
       g.moveTo(to, y - 4);
       g.lineTo(to, y + 4);
       g.stroke();
-      // 波形に重なっても読めるよう、背景色で縁取る
+      // 波形に重なっても読めるよう、文字の縁を背景色で抜く
       const label = `${seconds.toFixed(2)}秒`;
       g.strokeStyle = color("--page");
       g.lineWidth = 5;
@@ -200,18 +200,18 @@ export class Score {
       g.fillText(label, from + 2, y - 13);
     }
 
-    // 言葉
+    // 発話テキスト
     font(13, 500);
     g.fillStyle = color("--ink");
     for (const lane of ["own", "ai"] as const) {
       const placed = joined(spans.filter((span) => span.lane === lane));
       let free = -Infinity;
       for (const [i, { first, last, text }] of placed.entries()) {
-        // 前の言葉が長引いていたら、その右に並べる
+        // 前の発話が長引いていたら、その右に並べる
         const from = Math.max(x(first), free);
         const until = x(last ?? points.length);
         const next = placed[i + 1] ? x(placed[i + 1].first) - 8 : Infinity;
-        // 短い発話の言葉は、次の言葉の手前か、少し先までの空きにはみ出してよい
+        // 短い発話のテキストは、次の発話か、少し先までの空きにはみ出してよい
         const edge = this.moving ? Infinity : width - 4;
         const room = Math.min(next, edge, Math.max(until, from + 150)) - from;
         if (Math.max(from + room, until) < LEFT - 200) continue;
@@ -227,7 +227,7 @@ export class Score {
     this.paintHover(g, { start, x, width, height, color });
   }
 
-  /** 左端の見出し。帯の色が何を表すかもここで示す。 */
+  /** 左端の見出し。帯の色が何を表すかも、ここで示す。 */
   private paintLabels(g: CanvasRenderingContext2D, color: (name: string) => string, font: (size: number, weight?: number) => void) {
     const { dialogue } = this.data;
     const row = (text: string, y: number, swatch?: string) => {

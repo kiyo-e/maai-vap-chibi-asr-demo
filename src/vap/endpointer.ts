@@ -1,30 +1,30 @@
-/** VAPの1フレーム(80 ms)ごとの出力から、発話の始まりと区切りを決める。 */
+/** VAPの1フレーム(80 ms)ごとの出力から、発話の開始と区切りを判定する。 */
 
 export const FRAME_SECONDS = 0.08;
 
 export interface VapFrame {
   /** 次の0〜720 msに自分(マイク側)が発話権を持つ確率。 */
   pNow: number;
-  /** 720〜2400 ms先についても同様。 */
+  /** 720〜2400 ms先に自分が発話権を持つ確率。 */
   pFuture: number;
   /** いま自分が声を出している確率。 */
   vad: number;
 }
 
 export interface EndpointOptions {
-  /** VAPが「話し終わった」と確信しているとき(pNow = 0)に待つ無音の秒数。 */
+  /** VAPが「話し終わった」と予測しているとき(pNow = 0)の無音の待機時間(秒)。 */
   minWait: number;
-  /** VAPが「まだ話す」と予測しているとき(pNow = 1)に待つ無音の秒数。 */
+  /** VAPが「まだ話す」と予測しているとき(pNow = 1)の無音の待機時間(秒)。 */
   maxWait: number;
 }
 
-/** 実際の対話音声で、誤って切る割合と待ち時間の釣り合いがよかった値(READMEを参照)。 */
+/** 実際の対話音声で、誤って区切る割合と待機時間のバランスがよかった値(READMEを参照)。 */
 export const DEFAULTS: EndpointOptions = { minWait: 0.2, maxWait: 1.5 };
 
 const EXPONENT = 3;
-/** vad がこれを超えるとき、声が出ているとみなす。 */
+/** vad がこの値を超えたら声が出ているとみなす。 */
 export const SPEAKING = 0.5;
-/** 比較用: 無音の長さだけで切る方式の代表値。 */
+/** 比較用: 無音の長さだけで区切る方式の代表値。 */
 export const FIXED_SILENCE = 0.6;
 /** chibi-asrが一度に認識できるのは20秒まで。 */
 export const LONGEST = 18;
@@ -38,11 +38,11 @@ export interface Cut {
   firstSpeech: number;
   lastSpeech: number;
   reason: CutReason;
-  /** 声が途切れてから切るまでの秒数。 */
+  /** 無音になってから区切るまでの秒数。 */
   waited: number;
-  /** 区切りを決めた時点の pNow。 */
+  /** 区切りを判定した時点の pNow。 */
   pNow: number;
-  /** 発話の途中にあった、固定無音方式なら切れていた間(ま)の数。 */
+  /** 発話の途中にあった、一定の無音時間で区切る方式なら区切られていた間(ま)の数。 */
   heldPauses: number;
 }
 
@@ -74,12 +74,12 @@ export class Endpointer {
     return this.open;
   }
 
-  /** 発話の途中で声が途切れてからのフレーム数。声が出ているときや、物音とみなすほど短いときは0。 */
+  /** 発話の途中で無音になってからのフレーム数。声が出ているときや物音とみなす短さのときは0。 */
   get pause(): number {
     return this.open && this.speechFrames >= FEWEST_SPEECH ? this.frame - this.lastSpeech : 0;
   }
 
-  /** いまの発話の最初と最後の有声フレーム。 */
+  /** 現在の発話の最初と最後の有声フレーム。 */
   get span(): { firstSpeech: number; lastSpeech: number } {
     return { firstSpeech: this.firstSpeech, lastSpeech: this.lastSpeech };
   }
@@ -108,12 +108,12 @@ export class Endpointer {
 
     if (!this.open) return [];
     const waited = (this.frame - this.lastSpeech) * FRAME_SECONDS;
-    // 途切れた直後は、直前の有声フレームの値を平均に含めない
+    // 無音になった直後は、直前の有声フレームの値を平均に混ぜない
     const score = this.frame - this.lastSpeech === 1 ? pNow : smoothed;
     return waited >= requiredWait(score, this.options) - 1e-6 ? [this.close("vap", score)] : [];
   }
 
-  /** 録音の終了時。話している途中なら、そこまでを1つの発話として閉じる。 */
+  /** 録音を終了する。話している途中なら、そこまでを1つの発話として閉じる。 */
   finish(): EndpointEvent[] {
     return this.open ? [this.close("stop", this.previous)] : [];
   }

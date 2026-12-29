@@ -1,4 +1,4 @@
-/** chibi-llmで返答を生成し、できた文から順にchibi-ttsで音声化する。 */
+/** chibi-llmで返答を生成し、できた文から順にchibi-ttsで音声にする。 */
 import { resolve } from "chibi-runtime";
 import { load as loadLlm, prompt } from "chibi-runtime/llm";
 import { load as loadTts } from "chibi-runtime/tts";
@@ -22,7 +22,7 @@ let speaker: Awaited<ReturnType<typeof loadTts>>;
 let active = 0;
 let busy = false;
 
-/** 届いているメッセージ(中止や次の依頼)を先に処理させる。setTimeoutは4 ms以上待つので使わない。 */
+/** 届いているメッセージ(キャンセルや次のリクエスト)を先に処理させる。setTimeoutは4 ms以上待たされるため使わない。 */
 const channel = new MessageChannel();
 const waiting: (() => void)[] = [];
 channel.port1.onmessage = () => waiting.shift()?.();
@@ -33,7 +33,7 @@ const breathe = () => new Promise<void>((resolve) => {
 
 const speak = (text: string) => trimStart(speaker.speak(text, { voice: VOICE }).audio, speaker.sampleRate);
 const encode = (messages: Message[]) => chat.llm.encode(prompt(chat.chat, CARD, messages));
-/** 最後の発話がまだ続く前提で、そこまでを読み込ませておく。次の返答では、同じ部分を読み直さずに済む。 */
+/** 最後の発話がまだ続く前提で、そこまでの内容をchibi-llmに事前入力しておく。次の返答では同じ部分を読み直さずに済む。 */
 const warm = (messages: Message[]) => chat.llm.begin(chat.llm.encode(prompt(chat.chat, CARD, messages).slice(0, -chat.chat.assistant.length)));
 
 async function reply(request: number, messages: Message[]) {
@@ -45,7 +45,7 @@ async function reply(request: number, messages: Message[]) {
     try {
       samples = speak(text);
     } catch {
-      return; // 記号だけなど、読み上げられない文は飛ばす
+      return; // 記号だけなど読み上げられない文はスキップする
     }
     phrases++;
     post({ type: "phrase", request, text, samples, rate: speaker.sampleRate, ms: performance.now() - started }, [samples.buffer]);
@@ -71,7 +71,7 @@ async function reply(request: number, messages: Message[]) {
   if (!phrases) say(NODS[0]);
   post({ type: "done", request });
 
-  // 相手が話している間に終わるよう、ここまでの会話を先に読み込んでおく
+  // 相手が話している間に終わるよう、ここまでの会話を事前入力しておく
   await breathe();
   if (active === request) warm([...messages, { role: "assistant", content: text.trim() }, { role: "user", content: "" }]);
 }
@@ -100,7 +100,7 @@ onmessage = async ({ data }: MessageEvent<ToTalk>) => {
       [chat, speaker] = await Promise.all([
         loadLlm("chibi-llm", { progress: progress("chibi-llm") }),
         loadYomi("chibi-yomi", { progress: progress("chibi-yomi") }).then((reader) => {
-          progress("chibi-yomi:words")(1); // 一緒に読み込まれる単語表は、進捗が通知されない
+          progress("chibi-yomi:words")(1); // 一緒にダウンロードされる単語表は進捗が通知されない
           return loadTts("chibi-tts", { reader, progress: progress("chibi-tts") });
         }),
       ]);

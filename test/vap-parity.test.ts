@@ -6,7 +6,7 @@ import { HOP, VapStream } from "../src/vap/stream.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 
-test("ブラウザ用のWASMで動かしたVAPの出力が、本家(PyTorch)の出力と一致する", async () => {
+test("ブラウザ用のWASMで実行したVAPの出力が、本家PyTorch版の出力と一致する", async () => {
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmBinary = read("../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm");
   const session = await ort.InferenceSession.create(read("../src/assets/vap_v3_small_mc_jp_kyoto.onnx"), { executionProviders: ["wasm"] });

@@ -1,4 +1,4 @@
-/** AIの音声を再生する。返答は再生してよいと決まるまで保留し、途中で止めたら、どこまで再生されたかを返す。 */
+/** AIの音声を再生する。返答は再生許可が出るまで保留し、途中で停止した場合は再生が完了した文までを返す。 */
 
 interface Phrase {
   text: string;
@@ -6,13 +6,13 @@ interface Phrase {
   rate: number;
 }
 
-/** 止めるときに音量を絞る秒数。 */
+/** 停止時にフェードアウトする秒数。 */
 const FADE = 0.06;
 
 export class Voice {
-  /** 最初の音声が再生され始める時刻(AudioContextの時計)とともに呼ばれる。 */
+  /** 最初の音声の再生が始まる時刻(AudioContextの時刻)とともに呼ばれる。 */
   onstart: (request: number, at: number) => void = () => {};
-  /** 1つの音声(返答の一区切りかあいづち)が、時刻 `at` から `seconds` 秒間再生される。 */
+  /** 1つの音声(返答の一区切りまたはあいづち)が、時刻 `at` から `seconds` 秒間再生されるときに呼ばれる。 */
   onsound: (text: string, at: number, seconds: number) => void = () => {};
   onfinish: (request: number, spoken: string) => void = () => {};
   private readonly audio: AudioContext;
@@ -26,7 +26,7 @@ export class Voice {
   private playing = 0;
   private spoken = "";
   private nodding: { gain: AudioParam; source: AudioBufferSourceNode } | null = null;
-  /** 再生予定が入っている最後の時刻。 */
+  /** 再生予定が入っている末尾の時刻。 */
   private end = 0;
 
   constructor(audio: AudioContext, outputs: { node: AudioNode; input: number }[]) {
@@ -35,7 +35,7 @@ export class Voice {
     this.bus = this.connect();
   }
 
-  /** 新しい返答を保留状態で始める。 */
+  /** 新しい返答を保留状態で開始する。 */
   begin(request: number) {
     this.request = request;
     this.held = [];
@@ -56,7 +56,7 @@ export class Voice {
     this.flush();
   }
 
-  /** この返答の文はもう来ない。 */
+  /** この返答の文がすべて届いたことを通知する。 */
   done(request: number) {
     if (request !== this.request) return;
     this.complete = true;
@@ -67,7 +67,7 @@ export class Voice {
     this.nodding = this.play({ text, samples, rate }, 0.7);
   }
 
-  /** すぐに止め、最後まで再生された文を返す。 */
+  /** 再生をすぐに停止し、最後まで再生された文を返す。 */
   stop(): string {
     const { bus, spoken } = this;
     const now = this.audio.currentTime;
@@ -106,7 +106,7 @@ export class Voice {
     }
   }
 
-  /** 返事を待たせないよう、再生中のあいづちは途中で音量を絞る。 */
+  /** 返答を待たせないよう、再生中のあいづちは途中でフェードアウトして止める。 */
   private stopNodding() {
     if (!this.nodding) return;
     const { gain, source } = this.nodding;

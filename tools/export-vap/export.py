@@ -14,7 +14,7 @@ OUT = Path(__file__).parents[2] / "src" / "assets"
 
 
 def store_weights_as_fp16(model: onnx.ModelProto) -> None:
-    """重みだけをfloat16で保存し、先頭でfloat32に戻す(計算はfloat32のまま、ファイルサイズは約半分)。"""
+    """重みだけをfloat16で保存し、グラフの先頭でfloat32に戻す(計算はfloat32のままで、ファイルサイズは約半分になる)。"""
     casts = []
     for tensor in model.graph.initializer:
         if tensor.data_type != TensorProto.FLOAT or np.prod(tensor.dims) < 1024:

@@ -1,4 +1,4 @@
-/** URLの内容を、受信したバイト数を知らせながら読み込む。 */
+/** 指定URLのデータをダウンロードし、受信したバイト数を通知しながら読み込む。 */
 export async function fetchBytes(url: string, progress: (received: number) => void): Promise<Uint8Array> {
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error(`${url} を取得できませんでした(${response.status})`);

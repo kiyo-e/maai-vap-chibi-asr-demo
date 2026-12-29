@@ -50,7 +50,7 @@ button.primary { background: var(--ink); border-color: var(--ink); color: var(--
 button.primary:hover { opacity: 0.86; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* 状態ごとに表示する部分 */
+/* 状態ごとの表示切り替え */
 body:not([data-state="ready"]) .ways,
 body:not([data-state="loading"]) .loading,
 body:not([data-state="live"], [data-state="done"]) :is(.bar, #transcript),
@@ -66,7 +66,7 @@ body:is([data-state="live"], [data-state="done"]) .lead { display: none; }
 .way + .way { padding-left: 32px; border-left: 1px solid var(--line); }
 .cost { margin-top: 6px; font-size: 0.8125rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
 .cost b { display: block; color: var(--ink); font-size: 1.75rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
-/* 読み込み済みなら注意は不要なので、目立たせない */
+/* ダウンロード済みなら注意は不要なため、目立たせない */
 .cost.kept { align-self: end; }
 .cost.kept > :first-child { display: none; }
 .cost.kept b { font-size: 0.9375rem; }
@@ -75,7 +75,7 @@ body:is([data-state="live"], [data-state="done"]) .lead { display: none; }
 .others button { border: 0; padding: 0; min-height: 32px; font-size: 0.875rem; font-weight: 400; text-decoration: underline; text-underline-offset: 0.25em; }
 .others button:hover { background: none; text-decoration-thickness: 2px; }
 
-/* 読み込み中 */
+/* ダウンロード中 */
 .loading { display: grid; gap: 12px; justify-items: start; max-width: 640px; margin-top: 30px; }
 .loading p:first-child { display: flex; justify-content: space-between; gap: 16px; width: 100%; font-variant-numeric: tabular-nums; }
 progress { appearance: none; width: 100%; height: 12px; border: 0; background: var(--strip); }
@@ -88,7 +88,7 @@ progress::-moz-progress-bar { background: var(--ink); }
 .delay { margin-left: auto; font-size: 0.875rem; }
 .delay b { font-size: 1.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
 
-/* 譜面。右は画面の端まで伸ばす */
+/* タイムライン。右端は画面の端まで伸ばす */
 main > .tape { position: relative; margin-right: 0; margin-top: 26px; }
 canvas { display: block; width: 100%; touch-action: pan-y; }
 #caption { margin: 8px var(--edge) 0 0; max-width: 60em; font-size: 0.8125rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
@@ -98,7 +98,7 @@ canvas { display: block; width: 100%; touch-action: pan-y; }
 }
 .tooltip div { display: flex; justify-content: space-between; }
 
-/* 一覧 */
+/* 会話履歴 */
 #transcript { list-style: none; margin-top: 20px; margin-bottom: 0; padding: 0; max-height: max(220px, calc(100vh - 560px)); overflow-y: auto; border-top: 1px solid var(--line); }
 #transcript:empty { border: 0; }
 #transcript li { display: grid; grid-template-columns: 84px 1fr auto; column-gap: 16px; align-items: baseline; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); }

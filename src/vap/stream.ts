@@ -1,10 +1,10 @@
-/** VAP v3 small のONNXを80 msずつ進める。tools/export-vap/step_model.py の Stream と同じ手順。 */
+/** VAP v3 small のONNXモデルを80 msずつ進める。tools/export-vap/step_model.py の Stream と同じ手順。 */
 import type { InferenceSession, Tensor, TypedTensor } from "onnxruntime-web/wasm";
 import type { VapFrame } from "./endpointer.ts";
 
 export const HOP = 1280;
 const HISTORY = 320;
-/** 学習時の窓(375フレーム = 30秒)から現在のフレームを除いた長さ。 */
+/** 学習時のウィンドウ(375フレーム = 30秒)から現在のフレームを除いた長さ。 */
 export const CACHE = 374;
 const CACHES = 7;
 const HEADS = 4;
@@ -12,14 +12,14 @@ const HEAD_DIM = 64;
 /** [キャッシュの種類, k/v, 話者, ヘッド] を1列に並べた数。 */
 const LANES = CACHES * 2 * 2 * HEADS;
 const EMPTY = -1e9;
-/** 助走に流す無音のフレーム数(6秒)と、そのうち以降は参照しない先頭のフレーム数(1秒)。 */
+/** 助走として流す無音のフレーム数(6秒)と、そのうち参照対象から外す先頭のフレーム数(1秒)。 */
 const PRIMING = 75;
 const START_UP = 13;
 
 type TensorConstructor = new (type: "float32", data: Float32Array, dims: number[]) => Tensor;
 
 export class VapStream {
-  /** 参照する過去のフレーム数。 */
+  /** 参照する時間(フレーム数)。 */
   context = CACHE;
   private readonly session: InferenceSession;
   private readonly Tensor: TensorConstructor;
@@ -38,8 +38,8 @@ export class VapStream {
   }
 
   /**
-   * 無音を流し、音声の先頭にあたるフレームを参照範囲から外す。これをしないと、VAPは開始から数秒間、
-   * 文の途中の短い間でも「話し終わった」と予測しやすい(READMEの「区切り方」を参照)。
+   * 無音を流し、音声の先頭にあたるフレームを参照範囲から外す。これをしないと、開始直後の数秒間、VAPは
+   * 文の途中の短い間でも「話し終わった」と予測しやすい(READMEの「発話の区切り方」を参照)。
    */
   async prime(): Promise<this> {
     for (let i = 0; i < PRIMING; i++) await this.push(new Float32Array(HOP));
@@ -47,7 +47,7 @@ export class VapStream {
     return this;
   }
 
-  /** いまの状態を引き継いだ、独立した複製。 */
+  /** 現在の状態を引き継いだ独立した複製を返す。 */
   fork(): VapStream {
     const copy = new VapStream(this.session, this.Tensor);
     copy.step = this.step;

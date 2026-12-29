@@ -315,7 +315,7 @@ function act(actions: Action[]) {
       toTalk({ type: "cancel" });
       conversation.aiFinished(voice.stop());
       hushSpans();
-      showAnswer(" (割り込みにより停止)");
+      showAnswer(" (割り込みで中断しました)");
       answer = null;
     } else if (nods) {
       voice.nod({ ...nods.sounds[nods.next++ % nods.sounds.length], rate: nods.rate });
@@ -415,7 +415,7 @@ function fromVap(message: Exclude<FromVap, Loading>) {
       if (role !== "nod") userEnd = span.last;
       if (!data.dialogue && event.reason === "vap") data.waits.push({ frame: span.last, seconds: event.waited });
       const row = addRow("own");
-      const note = role === "nod" ? "あいづちと判定し、AIは発話を継続" : explain(event);
+      const note = role === "nod" ? "あいづちと判断し、AIは話し続けました" : explain(event);
       row.text.textContent = span.text || "認識中...";
       row.text.classList.add("pending");
       row.meta.textContent = note;
@@ -453,11 +453,11 @@ function fromAsr(message: Exclude<FromAsr, Loading>) {
 
 function explain({ reason, waited, pNow, heldPauses }: Cut): string {
   const why = {
-    vap: `${waited.toFixed(2)}秒待機して区切り (p_now ${pNow.toFixed(2)})`,
-    length: "発話が長いため途中で区切り",
-    stop: "停止により区切り",
+    vap: `${waited.toFixed(2)}秒待って区切りました (p_now ${pNow.toFixed(2)})`,
+    length: "話が長くなったので途中で区切りました",
+    stop: "停止したため区切りました",
   }[reason];
-  return heldPauses ? `${why} / 0.6秒以上の無音${heldPauses}回を区切らず継続` : why;
+  return heldPauses ? `0.6秒以上の無音${heldPauses}回は区切らず、${why}` : why;
 }
 
 const list = $("transcript");
@@ -484,9 +484,9 @@ function addRow(lane: Span["lane"]): Row {
 
 function showSpeed(behind: number) {
   const parts = [`VAP: 80ミリ秒の音声を${timing.vap.toFixed(1)}ミリ秒で処理`];
-  if (timing.asrMs) parts.push(`chibi-asr: 実時間の${Math.round((timing.asrSeconds * 1000) / timing.asrMs)}倍速`);
-  if (timing.talk.length) parts.push(`返答の最初の一声: ${Math.round(median(timing.talk))}ミリ秒で生成`);
-  if (behind > 0.5) parts.push(`処理遅延: ${behind.toFixed(1)}秒`);
+  if (timing.asrMs) parts.push(`chibi-asr: リアルタイムの${Math.round((timing.asrSeconds * 1000) / timing.asrMs)}倍速`);
+  if (timing.talk.length) parts.push(`返答の最初の音声: ${Math.round(median(timing.talk))}ミリ秒で生成`);
+  if (behind > 0.5) parts.push(`処理の遅れ: ${behind.toFixed(1)}秒`);
   $("speed").textContent = parts.join(" / ");
 }
 

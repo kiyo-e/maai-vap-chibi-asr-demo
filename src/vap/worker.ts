@@ -15,7 +15,7 @@ const MARGIN = 4;
 const post = (message: FromVap) => postMessage(message);
 const toAsr = (message: VapToAsr) => asr.postMessage(message, "samples" in message ? [message.samples.buffer] : []);
 
-/** 無音の助走を済ませた状態。録音のたびに、ここから複製して始める。 */
+/** 録音開始前の無音入力を済ませた状態。録音のたびに、ここから複製して始める。 */
 let primed: VapStream;
 let asr: MessagePort;
 let settings: Settings = { ...DEFAULTS, contextSeconds: 5 };

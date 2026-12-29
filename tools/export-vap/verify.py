@@ -1,4 +1,4 @@
-"""書き出したONNXを、本家VapV3のストリーミング推論と1フレームずつ照合する: uv run python verify.py a.wav [b.wav]"""
+"""書き出したONNXの出力を、本家VapV3のストリーミング推論と1フレームずつ照合する: uv run python verify.py a.wav [b.wav]"""
 import argparse
 import json
 import time
@@ -19,7 +19,7 @@ def main() -> None:
     parser.add_argument("wav", nargs="+", help="16 kHzモノラル。1本なら2ch目は無音")
     parser.add_argument("--onnx", type=Path, default=OUT / "vap_v3_small_mc_jp_kyoto.onnx")
     parser.add_argument("--seconds", type=float, default=60)
-    parser.add_argument("--save", type=Path, help="ONNX側の結果をJSONで保存(ブラウザ版の照合に使う)")
+    parser.add_argument("--save", type=Path, help="ONNX側の結果をJSONで保存する(ブラウザ版の照合に使う)")
     args = parser.parse_args()
 
     n = int(args.seconds * 16000)

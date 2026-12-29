@@ -41,7 +41,7 @@ def import_v3():
 
 
 class _TensorsOnly(pickle.Unpickler):
-    """CPCの重みは旧pickle形式で weights_only=True が使えないため、テンソルの復元に要る型だけを許す。"""
+    """CPCの重みは旧pickle形式で weights_only=True が使えないため、テンソルの復元に必要な型だけを許可する。"""
 
     ALLOWED = {("collections", "OrderedDict"), ("torch._utils", "_rebuild_tensor"), ("torch._utils", "_rebuild_tensor_v2")}
 

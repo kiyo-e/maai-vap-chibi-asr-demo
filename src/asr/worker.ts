@@ -13,14 +13,14 @@ const int16 = (samples: Float32Array) =>
   Int16Array.from(samples, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32767))));
 
 let recognizer: Recognizer;
-/** 先に済ませた文字起こし。そのまま話し終わりになれば、認識し直さずに使う。 */
+/** 先に済ませた文字起こし。そのまま話し終われば、認識し直さずに使う。 */
 let drafted: { id: number; key: number; text: string; ms: number } | null = null;
 let current: { id: number; listener: Listener; settled: string; shown: string } | null = null;
 
 function feed(samples: Float32Array) {
   if (!current) return;
   const { utterances, partial } = JSON.parse(current.listener.push(int16(samples))) as Heard;
-  // 10秒を超えるとListenerが自分で区切ることがある。その分は確定した文として前につなげる
+  // 10秒を超えるとListener側で区切ることがある。その分は確定した文として前につなげる
   for (const utterance of utterances) current.settled += utterance.text;
   const text = current.settled + partial;
   if (text && text !== current.shown) post({ type: "partial", id: current.id, text });

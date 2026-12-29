@@ -1,6 +1,6 @@
-このサイトが配布している、または実行時に読み込むソフトウェアとモデルのライセンスです。
+このサイトで配布している、または実行時に読み込むソフトウェアとモデルのライセンスです。
 
-==== MaAI (VAP v3 small, maai-kyoto/vap_jp_kyoto をONNXに変換。サンプル音声 dialogue.wav は同リポジトリ example/wav_sample の抜粋で、音声だけに向けた個別の記載はない) ====
+==== MaAI (VAP v3 small, maai-kyoto/vap_jp_kyoto をONNXに変換。サンプル音声 dialogue.wav は同リポジトリ example/wav_sample の抜粋で、音声だけに関する個別の記載はない) ====
 
 MIT License
 

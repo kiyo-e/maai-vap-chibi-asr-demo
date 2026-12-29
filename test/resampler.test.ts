@@ -11,7 +11,7 @@ function tone(rate: number, hertz: number, chunk: number): Float32Array {
 }
 
 for (const rate of [48000, 44100, 24000, 8000]) {
-  test(`${rate} Hzの1 kHzの音を、位相も振幅も保って16 kHzにする`, () => {
+  test(`${rate} Hzの1 kHzの音を、位相も振幅も保って16 kHzに変換する`, () => {
     const output = tone(rate, 1000, 1024);
     assert.ok(Math.abs(output.length - 16000) < 100, `${output.length}サンプル`);
     let worst = 0;

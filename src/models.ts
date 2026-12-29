@@ -6,20 +6,20 @@ import { SITE_BYTES } from "./sizes.ts";
 
 export type Part = "vap" | "asr" | "talk";
 
-/** Hugging Faceから読むモデル。chibi-runtimeがCache Storageに保存する。 */
+/** Hugging Faceから読み込むモデル。chibi-runtimeがCache Storageに保存する。 */
 const HUB: Record<Part, string[]> = {
   vap: [],
   asr: ["chibi-asr"],
   talk: ["chibi-llm", "chibi-tts", "chibi-yomi", "chibi-yomi:words"],
 };
-/** このサイトから配る分は、ブラウザの通常のキャッシュに入る。中身が変わればURLも変わる。 */
+/** このサイトから配信する分は、ブラウザの通常のキャッシュに入る。中身が変わればURLも変わる。 */
 const SITE = `${wasmUrl} ${vapUrl}`;
 const SITE_KEY = "loaded-site-files";
 
 const files = (part: Part) => HUB[part].map((name) => resolve(name).file);
 export const bytesOf = (part: Part) => files(part).reduce((sum, { size }) => sum + size, part === "vap" ? SITE_BYTES : 0);
 
-/** まだ保存されていないバイト数。調べられないときは、全部を読み込むものとして数える。 */
+/** まだ保存されていないバイト数。調べられないときは、すべて読み込むものとして計算する。 */
 export async function missingBytes(part: Part): Promise<number> {
   try {
     if (part === "vap") return localStorage.getItem(SITE_KEY) === SITE ? 0 : SITE_BYTES;

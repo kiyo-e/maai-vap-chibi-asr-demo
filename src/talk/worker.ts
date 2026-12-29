@@ -1,4 +1,4 @@
-/** chibi-llmで返答を作り、できた文から順にchibi-ttsで声にする。 */
+/** chibi-llmで返答を生成し、できた文から順にchibi-ttsで音声化する。 */
 import { resolve } from "chibi-runtime";
 import { load as loadLlm, prompt } from "chibi-runtime/llm";
 import { load as loadTts } from "chibi-runtime/tts";
@@ -33,7 +33,7 @@ const breathe = () => new Promise<void>((resolve) => {
 
 const speak = (text: string) => trimStart(speaker.speak(text, { voice: VOICE }).audio, speaker.sampleRate);
 const encode = (messages: Message[]) => chat.llm.encode(prompt(chat.chat, CARD, messages));
-/** 最後の発話がまだ続く前提で、そこまでを読ませておく。次の返答では、同じ部分を読み直さずに済む。 */
+/** 最後の発話がまだ続く前提で、そこまでを読み込ませておく。次の返答では、同じ部分を読み直さずに済む。 */
 const warm = (messages: Message[]) => chat.llm.begin(chat.llm.encode(prompt(chat.chat, CARD, messages).slice(0, -chat.chat.assistant.length)));
 
 async function reply(request: number, messages: Message[]) {
@@ -45,7 +45,7 @@ async function reply(request: number, messages: Message[]) {
     try {
       samples = speak(text);
     } catch {
-      return; // 記号だけなど、読めない文は飛ばす
+      return; // 記号だけなど、読み上げられない文は飛ばす
     }
     phrases++;
     post({ type: "phrase", request, text, samples, rate: speaker.sampleRate, ms: performance.now() - started }, [samples.buffer]);
@@ -100,7 +100,7 @@ onmessage = async ({ data }: MessageEvent<ToTalk>) => {
       [chat, speaker] = await Promise.all([
         loadLlm("chibi-llm", { progress: progress("chibi-llm") }),
         loadYomi("chibi-yomi", { progress: progress("chibi-yomi") }).then((reader) => {
-          progress("chibi-yomi:words")(1); // 一緒に読み込まれる単語表は、進み具合が届かない
+          progress("chibi-yomi:words")(1); // 一緒に読み込まれる単語表は、進捗が通知されない
           return loadTts("chibi-tts", { reader, progress: progress("chibi-tts") });
         }),
       ]);

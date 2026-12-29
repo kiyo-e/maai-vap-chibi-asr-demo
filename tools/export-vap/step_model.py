@@ -1,7 +1,7 @@
-"""VapV3(small)を「80 msを1回分」進めるだけの、状態を外に出したモジュールに組み直す。
+"""VapV3(small)の状態を外に出し、1回分(80 ms)だけ進めるモジュールに組み直す。
 
-本家のストリーミング実装(CPC12Stream + KVキャッシュ)と同じ計算をする。形を固定するための工夫は次の2点。
-- KVキャッシュは長さ374(= window - 1)の固定長で、呼び出し側がリングバッファとして持つ。
+本家のストリーミング実装(CPC12Stream + KVキャッシュ)と同じ計算をする。形状を固定するための工夫は次の2点。
+- KVキャッシュは長さ374(= window - 1)に固定し、呼び出し側がリングバッファとして持つ。
   ALiBiは相対距離しか見ないので、並び順の代わりに各スロットの距離 `rel` を渡せば結果は変わらない。
 - 最初の1回だけ `live` に0を渡す。音声の開始より前にあたる特徴を各層で0にし、本家の「信号の先頭」の
   処理(畳み込みの0詰めと、LSTMの初期状態)と一致させる。先頭フレームは30秒間アテンションの対象に残り、
@@ -42,7 +42,7 @@ class VapStep(nn.Module):
             z = torch.cat([z[..., :before] * live, z[..., before:]], -1)
         z = z[..., 1:9].transpose(1, 2)
         lstm = self.encoder.encoder.gAR.baseNet
-        first, (h, c) = lstm(z[:, :1], (h, c))  # 1回目では開始前のフレームなので、出力も状態も捨てる
+        first, (h, c) = lstm(z[:, :1], (h, c))  # 1回目は開始前のフレームなので、出力も状態も捨てる
         rest, (h, c) = lstm(z[:, 1:], (h * live, c * live))
         return torch.cat([first * live, rest], 1), h, c
 
@@ -98,7 +98,7 @@ OUTPUTS = ["p_now", "p_future", "vad", "p_bins", "h_out", "c_out", "context_out"
 
 
 def zero_state(n_caches: int):
-    """最初の呼び出しに渡す状態(audio以外)。"""
+    """最初の呼び出し時に渡す状態(audio以外)。"""
     rel = torch.full((CACHE + 1,), EMPTY)
     rel[-1] = 0
     return {

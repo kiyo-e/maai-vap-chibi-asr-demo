@@ -9,10 +9,10 @@ export const CACHE = 374;
 const CACHES = 7;
 const HEADS = 4;
 const HEAD_DIM = 64;
-/** [キャッシュの種類, k/v, 話者, ヘッド] を1列に並べた本数。 */
+/** [キャッシュの種類, k/v, 話者, ヘッド] を1列に並べた数。 */
 const LANES = CACHES * 2 * 2 * HEADS;
 const EMPTY = -1e9;
-/** 助走に流す無音のフレーム数(6秒)と、そのうち以後は参照しない先頭のフレーム数(1秒)。 */
+/** 助走に流す無音のフレーム数(6秒)と、そのうち以降は参照しない先頭のフレーム数(1秒)。 */
 const PRIMING = 75;
 const START_UP = 13;
 
@@ -38,7 +38,7 @@ export class VapStream {
   }
 
   /**
-   * 無音を流し、音声の先頭にあたるフレームを参照範囲から外す。これをしないと、VAPは始まって数秒の間、
+   * 無音を流し、音声の先頭にあたるフレームを参照範囲から外す。これをしないと、VAPは開始から数秒間、
    * 文の途中の短い間でも「話し終わった」と予測しやすい(READMEの「区切り方」を参照)。
    */
   async prime(): Promise<this> {
@@ -47,7 +47,7 @@ export class VapStream {
     return this;
   }
 
-  /** いまの状態から始まる、独立した複製。 */
+  /** いまの状態を引き継いだ、独立した複製。 */
   fork(): VapStream {
     const copy = new VapStream(this.session, this.Tensor);
     copy.step = this.step;
@@ -62,7 +62,7 @@ export class VapStream {
     return copy;
   }
 
-  /** 16 kHzの1280サンプルを受け取り、自分(1ch目)から見た予測を返す。2ch目を省くと無音とみなす。 */
+  /** 16 kHzの1280サンプルを受け取り、自分(1ch目)から見た予測を返す。2ch目を省略すると無音とみなす。 */
   async push(own: Float32Array, other?: Float32Array): Promise<VapFrame> {
     const width = HISTORY + HOP;
     for (const [channel, samples] of [own, other].entries()) {
@@ -73,7 +73,7 @@ export class VapStream {
 
     const distance = new Float32Array(CACHE + 1);
     for (let slot = 0; slot < CACHE; slot++) {
-      // slotに最後に書いたのが何フレーム前か(1〜374)。まだ書いていなければstepを超える
+      // slotに最後に書き込んだのが何フレーム前か(1〜374)。まだ書き込んでいなければstepを超える
       const age = ((((this.step - 1 - slot) % CACHE) + CACHE) % CACHE) + 1;
       distance[slot] = age <= Math.min(this.step - this.since, this.context) ? -age : EMPTY;
     }

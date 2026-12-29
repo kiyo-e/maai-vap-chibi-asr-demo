@@ -5,7 +5,7 @@ export class Resampler {
   private readonly half: number;
   /** 未消費の入力。先頭 `half` サンプルは直前までの文脈。 */
   private buffer: Float32Array;
-  /** 次の出力の、buffer内での位置。 */
+  /** buffer内での次の出力位置。 */
   private position: number;
 
   constructor(inputRate: number, outputRate = 16000) {

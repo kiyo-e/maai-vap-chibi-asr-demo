@@ -17,7 +17,7 @@ test("話し終わりと予測されたら、短い無音で切る", () => {
   assert.deepEqual([cut.firstSpeech, cut.lastSpeech], [0, 9]);
 });
 
-test("まだ続くと予測されている間は、0.6秒を超える間でも切らない", () => {
+test("まだ続くと予測されているうちは、0.6秒を超える間でも切らない", () => {
   const events = run([10, 1, 0.9], [12, 0, 0.95], [10, 1, 0.9], [20, 0, 0.05]);
   assert.equal(cuts(events).length, 1);
   assert.equal(cuts(events)[0].heldPauses, 1);

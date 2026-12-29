@@ -1,6 +1,6 @@
 /**
- * 会話の譜面。上に自分、下にAIの声と言葉を、話した時刻の位置に置く。
- * 間の帯は、次に話すのがどちらかというVAPの予測(p_now)を、2色の割合で表す。
+ * 会話の譜面。上に自分、下にAIの音声と言葉を、話した時刻の位置に配置する。間の帯は、
+ * 次に話すのがどちらかというVAPの予測(p_now)を2色の割合で表す。
  */
 import { FRAME_SECONDS, type VapFrame } from "../vap/endpointer.ts";
 
@@ -16,13 +16,13 @@ export interface Span {
   text: string;
 }
 export interface ScoreData {
-  /** 相手(AI)がいるか。いなければ、自分の声と帯だけを描く。 */
+  /** 相手(AI)がいるか。いなければ、自分の音声と帯だけを描画する。 */
   dialogue: boolean;
   points: Point[];
   spans: Span[];
-  /** 待った秒数。`frame` は声が途切れた所。 */
+  /** 待った秒数。`frame` は声が途切れたところ。 */
   waits: { frame: number; seconds: number }[];
-  /** 無音0.6秒で切る方式なら切れていた所。 */
+  /** 無音0.6秒で切る方式なら切れていたところ。 */
   held: number[];
 }
 
@@ -42,7 +42,7 @@ const HEIGHT = { solo: BAND.top + BAND.height + 6 + AXIS, dialogue: AI.text + LI
 
 const words = new Intl.Segmenter("ja", { granularity: "word" });
 
-/** 間を置かずに続く言葉(1つの返事の文どうし)を、1つにまとめる。 */
+/** 間を置かずに続く言葉(1つの返事の文同士)を1つにまとめる。 */
 function joined(spans: Span[]): Span[] {
   const result: Span[] = [];
   for (const span of spans) {
@@ -55,7 +55,7 @@ function joined(spans: Span[]): Span[] {
 
 export class Score {
   private data = emptyScore(true);
-  /** 動き続ける譜面か。動くときは、最新の言葉がはみ出せる余白を右に残す。 */
+  /** 動き続ける譜面か。動くときは、最新の言葉がはみ出る分の余白を右に残す。 */
   private moving = false;
   private readonly canvas: HTMLCanvasElement;
   private readonly tooltip: HTMLElement;
@@ -116,7 +116,7 @@ export class Score {
     const visible = Math.floor((width - LEFT - ahead) / DX);
     let start = Math.max(0, points.length - visible);
     if (!this.moving) {
-      // 止まっている譜面は、言葉の途中からにならないよう、自分の発話の頭から見せる
+      // 止まっている譜面は、言葉の途中からにならないよう、自分の発話の先頭から表示する
       start = Math.max(0, ...spans.filter(({ lane, first }) => lane === "own" && first - 3 <= start).map(({ first }) => Math.floor(first) - 3));
       spans = spans.filter(({ first }) => first >= start);
       waits = waits.filter(({ frame }) => frame >= start);
@@ -163,7 +163,7 @@ export class Score {
       g.fillRect(x(i) + 0.5, AI.wave, DX - 1, bar(points[i].otherPeak));
     }
 
-    // 無音0.6秒で切る方式なら切れていた所
+    // 無音0.6秒で切る方式なら切れていたところ
     g.strokeStyle = color("--ink");
     g.lineWidth = 1;
     g.setLineDash([3, 3]);
@@ -191,7 +191,7 @@ export class Score {
       g.moveTo(to, y - 4);
       g.lineTo(to, y + 4);
       g.stroke();
-      // 波形に重なっても読めるよう、縁を背景色で抜く
+      // 波形に重なっても読めるよう、背景色で縁取る
       const label = `${seconds.toFixed(2)}秒`;
       g.strokeStyle = color("--page");
       g.lineWidth = 5;
@@ -211,7 +211,7 @@ export class Score {
         const from = Math.max(x(first), free);
         const until = x(last ?? points.length);
         const next = placed[i + 1] ? x(placed[i + 1].first) - 8 : Infinity;
-        // 短い声の言葉は、次の言葉か、少し先までの空きにはみ出してよい
+        // 短い発話の言葉は、次の言葉の手前か、少し先までの空きにはみ出してよい
         const edge = this.moving ? Infinity : width - 4;
         const room = Math.min(next, edge, Math.max(until, from + 150)) - from;
         if (Math.max(from + room, until) < LEFT - 200) continue;
@@ -227,7 +227,7 @@ export class Score {
     this.paintHover(g, { start, x, width, height, color });
   }
 
-  /** 左端の見出し。帯の色が何を表すかも、ここで示す。 */
+  /** 左端の見出し。帯の色が何を表すかもここで示す。 */
   private paintLabels(g: CanvasRenderingContext2D, color: (name: string) => string, font: (size: number, weight?: number) => void) {
     const { dialogue } = this.data;
     const row = (text: string, y: number, swatch?: string) => {

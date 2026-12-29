@@ -2,13 +2,13 @@ import type { Message } from "./talk/conversation.ts";
 import type { EndpointEvent, EndpointOptions, VapFrame } from "./vap/endpointer.ts";
 
 export interface Settings extends EndpointOptions {
-  /** VAPが参照する過去の長さ(秒)。 */
+  /** VAPが参照する過去の時間(秒)。 */
   contextSeconds: number;
 }
 
 export type Loading = { type: "progress"; fraction: number } | { type: "ready"; ms: number } | { type: "error"; message: string };
 
-/** 収音のworkletから届く、同じ時刻の2つの音。`at` は先頭のサンプルの時刻(AudioContextの時計)。 */
+/** 収音のworkletから届く、同じ時刻の2つの音。`at` は先頭サンプルの時刻(AudioContextの時計)。 */
 export interface Captured {
   own: Float32Array;
   other: Float32Array;
@@ -24,9 +24,9 @@ export type ToVap =
 
 export type FromVap =
   | Loading
-  /** 最初のフレームの先頭の時刻(AudioContextの時計)。 */
+  /** 最初のフレームの先頭時刻(AudioContextの時計)。 */
   | { type: "origin"; at: number }
-  /** `peak` と `otherPeak` は自分とAIの音の最大振幅、`ms` は推論時間、`behind` は処理待ちの音声の秒数。 */
+  /** `peak` と `otherPeak` は自分とAIの音声の最大振幅、`ms` は推論時間、`behind` は処理待ち音声の秒数。 */
   | ({ type: "frame"; peak: number; otherPeak: number; ms: number; behind: number } & VapFrame)
   | { type: "endpoint"; id: number; event: EndpointEvent }
   | { type: "stopped" };
@@ -55,8 +55,8 @@ export type ToTalk =
 
 export type FromTalk =
   | Loading
-  /** 相槌の声。 */
+  /** あいづちの声。 */
   | { type: "nods"; nods: { text: string; samples: Float32Array<ArrayBuffer> }[]; rate: number }
-  /** 返答の一区切り。`ms` は、頼まれてからこの声ができるまでの時間。 */
+  /** 返答の一区切り。`ms` は、要求を受けてからこの音声が生成されるまでの時間。 */
   | { type: "phrase"; request: number; text: string; samples: Float32Array<ArrayBuffer>; rate: number; ms: number }
   | { type: "done"; request: number };

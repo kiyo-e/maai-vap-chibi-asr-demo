@@ -50,7 +50,7 @@ button.primary { background: var(--ink); border-color: var(--ink); color: var(--
 button.primary:hover { opacity: 0.86; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* 状態ごとに見せる部分 */
+/* 状態ごとに表示する部分 */
 body:not([data-state="ready"]) .ways,
 body:not([data-state="loading"]) .loading,
 body:not([data-state="live"], [data-state="done"]) :is(.bar, #transcript),
@@ -66,7 +66,7 @@ body:is([data-state="live"], [data-state="done"]) .lead { display: none; }
 .way + .way { padding-left: 32px; border-left: 1px solid var(--line); }
 .cost { margin-top: 6px; font-size: 0.8125rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
 .cost b { display: block; color: var(--ink); font-size: 1.75rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
-/* 読み込み済みなら注意はいらないので、目立たせない */
+/* 読み込み済みなら注意は不要なので、目立たせない */
 .cost.kept { align-self: end; }
 .cost.kept > :first-child { display: none; }
 .cost.kept b { font-size: 0.9375rem; }

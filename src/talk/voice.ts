@@ -1,4 +1,4 @@
-/** AIの声を鳴らす。返答は「出してよい」と決まるまで保留し、途中で止めたら、どこまで声になったかを返す。 */
+/** AIの音声を再生する。返答は再生してよいと決まるまで保留し、途中で止めたら、どこまで再生されたかを返す。 */
 
 interface Phrase {
   text: string;
@@ -6,13 +6,13 @@ interface Phrase {
   rate: number;
 }
 
-/** 止めるときに音を絞る秒数。 */
+/** 止めるときに音量を絞る秒数。 */
 const FADE = 0.06;
 
 export class Voice {
-  /** 最初の声が鳴り始める時刻(AudioContextの時計)とともに呼ばれる。 */
+  /** 最初の音声が再生され始める時刻(AudioContextの時計)とともに呼ばれる。 */
   onstart: (request: number, at: number) => void = () => {};
-  /** 1つの声(返答の一区切りか相槌)が、時刻 `at` から `seconds` 秒間鳴る。 */
+  /** 1つの音声(返答の一区切りかあいづち)が、時刻 `at` から `seconds` 秒間再生される。 */
   onsound: (text: string, at: number, seconds: number) => void = () => {};
   onfinish: (request: number, spoken: string) => void = () => {};
   private readonly audio: AudioContext;
@@ -26,7 +26,7 @@ export class Voice {
   private playing = 0;
   private spoken = "";
   private nodding: { gain: AudioParam; source: AudioBufferSourceNode } | null = null;
-  /** 鳴らす予定が入っている最後の時刻。 */
+  /** 再生予定が入っている最後の時刻。 */
   private end = 0;
 
   constructor(audio: AudioContext, outputs: { node: AudioNode; input: number }[]) {
@@ -35,7 +35,7 @@ export class Voice {
     this.bus = this.connect();
   }
 
-  /** 新しい返答を、保留の状態で始める。 */
+  /** 新しい返答を保留状態で始める。 */
   begin(request: number) {
     this.request = request;
     this.held = [];
@@ -67,7 +67,7 @@ export class Voice {
     this.nodding = this.play({ text, samples, rate }, 0.7);
   }
 
-  /** すぐに止め、最後まで声になった文を返す。 */
+  /** すぐに止め、最後まで再生された文を返す。 */
   stop(): string {
     const { bus, spoken } = this;
     const now = this.audio.currentTime;
@@ -106,7 +106,7 @@ export class Voice {
     }
   }
 
-  /** 返事を待たせないよう、鳴っている相槌は途中で絞る。 */
+  /** 返事を待たせないよう、再生中のあいづちは途中で音量を絞る。 */
   private stopNodding() {
     if (!this.nodding) return;
     const { gain, source } = this.nodding;

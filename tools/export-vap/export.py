@@ -14,7 +14,7 @@ OUT = Path(__file__).parents[2] / "src" / "assets"
 
 
 def store_weights_as_fp16(model: onnx.ModelProto) -> None:
-    """重みだけをfloat16で保存し、先頭でfloat32に戻す(計算はfloat32のまま、ファイルは約半分)。"""
+    """重みだけをfloat16で保存し、先頭でfloat32に戻す(計算はfloat32のまま、ファイルサイズは約半分)。"""
     casts = []
     for tensor in model.graph.initializer:
         if tensor.data_type != TensorProto.FLOAT or np.prod(tensor.dims) < 1024:
@@ -29,7 +29,7 @@ def store_weights_as_fp16(model: onnx.ModelProto) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--clean", action="store_true", help="ノイズロバスト(mc)ではない通常モデルを使う")
-    parser.add_argument("--fp32", action="store_true", help="重みをfloat16に縮めない")
+    parser.add_argument("--fp32", action="store_true", help="重みをfloat16に変換しない")
     parser.add_argument("--out", type=Path, default=OUT / "vap_v3_small_mc_jp_kyoto.onnx")
     args = parser.parse_args()
 

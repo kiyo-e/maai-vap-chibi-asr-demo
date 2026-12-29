@@ -15,13 +15,13 @@ const MARGIN = 4;
 const post = (message: FromVap) => postMessage(message);
 const toAsr = (message: VapToAsr) => asr.postMessage(message, "samples" in message ? [message.samples.buffer] : []);
 
-/** 無音の助走を済ませた状態。録音のたびに、ここから複製して始める。 */
+/** 無音で助走を済ませた状態。録音のたびに、ここから複製して始める。 */
 let primed: VapStream;
 let asr: MessagePort;
 let settings: Settings = { ...DEFAULTS, contextSeconds: 5 };
 let recording: Recording | null = null;
 let utterances = 0;
-/** 音声・停止・開始を届いた順に1つずつ処理するための列。 */
+/** 音声・停止・開始を届いた順に1つずつ処理するための待ち行列。 */
 let tail: Promise<void> = Promise.resolve();
 
 class Recording {

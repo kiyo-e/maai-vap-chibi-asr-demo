@@ -1,0 +1,133 @@
+/* 色は話者だけに使う。--you はあなた、--ai はAI。ボタンや文字は白黒にする。 */
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --strip: #f1f3f5;
+  --ink: #17191c;
+  --ink-2: #5f656d;
+  --line: #d9dde2;
+  --you: #f47230;
+  --ai: #257de0;
+  --rest: #b9c0c9;
+  --edge: max(20px, calc((100vw - 1080px) / 2));
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.7;
+  background: var(--page);
+  color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #131517;
+    --strip: #1f2326;
+    --ink: #eef0f2;
+    --ink-2: #a0a7af;
+    --line: #34393e;
+    --you: #e76624;
+    --ai: #338ced;
+    --rest: #545b63;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 36px 0 56px; }
+header, main > *, footer { margin-inline: var(--edge); }
+h1, h2, p { margin: 0; }
+p { word-break: auto-phrase; line-break: strict; }
+h1 { font-size: 1.625rem; line-height: 1.3; font-weight: 700; }
+h2 { font-size: 1.1875rem; line-height: 1.4; }
+a { color: inherit; text-underline-offset: 0.2em; }
+.lead { margin-top: 6px; max-width: 46em; color: var(--ink-2); text-wrap: pretty; }
+.hint { font-size: 0.8125rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
+
+button, select {
+  font: inherit; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--ink-2);
+  border-radius: 6px; padding: 8px 18px; min-height: 44px;
+}
+select { font-weight: 400; }
+button { cursor: pointer; }
+button:hover { background: var(--strip); }
+button.primary { background: var(--ink); border-color: var(--ink); color: var(--page); }
+button.primary:hover { opacity: 0.86; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 状態ごとに見せる部分 */
+body:not([data-state="ready"]) .ways,
+body:not([data-state="loading"]) .loading,
+body:not([data-state="live"], [data-state="done"]) :is(.bar, #transcript),
+body:not([data-state="live"]) #stop,
+body:not([data-state="done"]) :is(#again, #back),
+body[data-mode="scribe"] .delay,
+body:is([data-state="live"], [data-state="done"]) .lead { display: none; }
+
+/* 開始前 */
+.ways { display: grid; grid-template-columns: 7fr 5fr; column-gap: 56px; margin-top: 30px; }
+#error { margin: 24px var(--edge) 0; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 6px; font-weight: 600; }
+.way { display: grid; grid-template-rows: subgrid; grid-row: span 5; row-gap: 10px; }
+.way + .way { padding-left: 32px; border-left: 1px solid var(--line); }
+.cost { margin-top: 6px; font-size: 0.8125rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
+.cost b { display: block; color: var(--ink); font-size: 1.75rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
+/* 読み込み済みなら注意はいらないので、目立たせない */
+.cost.kept { align-self: end; }
+.cost.kept > :first-child { display: none; }
+.cost.kept b { font-size: 0.9375rem; }
+.way > button { justify-self: start; }
+.others { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.others button { border: 0; padding: 0; min-height: 32px; font-size: 0.875rem; font-weight: 400; text-decoration: underline; text-underline-offset: 0.25em; }
+.others button:hover { background: none; text-decoration-thickness: 2px; }
+
+/* 読み込み中 */
+.loading { display: grid; gap: 12px; justify-items: start; max-width: 640px; margin-top: 30px; }
+.loading p:first-child { display: flex; justify-content: space-between; gap: 16px; width: 100%; font-variant-numeric: tabular-nums; }
+progress { appearance: none; width: 100%; height: 12px; border: 0; background: var(--strip); }
+progress::-webkit-progress-bar { background: var(--strip); }
+progress::-webkit-progress-value { background: var(--ink); transition: width 0.2s; }
+progress::-moz-progress-bar { background: var(--ink); }
+
+/* 会話中と停止後 */
+.bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 16px; }
+.delay { margin-left: auto; font-size: 0.875rem; }
+.delay b { font-size: 1.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* 譜面。右は画面の端まで伸ばす */
+main > .tape { position: relative; margin-right: 0; margin-top: 26px; }
+canvas { display: block; width: 100%; touch-action: pan-y; }
+#caption { margin: 8px var(--edge) 0 0; max-width: 60em; font-size: 0.8125rem; line-height: 1.6; color: var(--ink-2); text-wrap: pretty; }
+.tooltip {
+  position: absolute; top: 80px; width: 130px; pointer-events: none; padding: 8px 12px; font-size: 0.75rem; line-height: 1.6;
+  background: var(--page); border: 1px solid var(--ink); border-radius: 4px; font-variant-numeric: tabular-nums;
+}
+.tooltip div { display: flex; justify-content: space-between; }
+
+/* 一覧 */
+#transcript { list-style: none; margin-top: 20px; margin-bottom: 0; padding: 0; max-height: max(220px, calc(100vh - 560px)); overflow-y: auto; border-top: 1px solid var(--line); }
+#transcript:empty { border: 0; }
+#transcript li { display: grid; grid-template-columns: 84px 1fr auto; column-gap: 16px; align-items: baseline; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); }
+.who { font-size: 0.8125rem; font-weight: 600; }
+.who::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--you); }
+.ai .who::before { background: var(--ai); }
+.text { font-size: 1.0625rem; line-height: 1.6; overflow-wrap: anywhere; }
+.text.pending { color: var(--ink-2); }
+.meta { font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ai .meta { color: var(--ink); }
+
+details { margin-top: 28px; }
+summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 28px; margin-top: 10px; font-size: 0.9375rem; }
+.settings label { display: grid; gap: 6px; align-content: start; }
+.settings output { font-variant-numeric: tabular-nums; font-weight: 600; }
+.settings input { width: 100%; accent-color: var(--ink); min-height: 32px; }
+.settings p { grid-column: 1 / -1; color: var(--ink-2); font-size: 0.875rem; max-width: 52em; }
+.settings b { color: var(--ink); font-variant-numeric: tabular-nums; margin: 0 2px; }
+
+footer { margin-top: 32px; font-size: 0.8125rem; color: var(--ink-2); }
+footer p { max-width: 76em; }
+
+@media (max-width: 720px) {
+  body { padding-top: 20px; }
+  h1 { font-size: 1.375rem; }
+  .ways { grid-template-columns: 1fr; row-gap: 32px; margin-top: 24px; }
+  .way + .way { padding: 28px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .way > button { width: 100%; }
+  #transcript li { grid-template-columns: 58px 1fr; column-gap: 12px; }
+  .meta { grid-column: 2; }
+}

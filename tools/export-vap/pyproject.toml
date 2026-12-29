@@ -1,0 +1,6 @@
+[project]
+name = "vap-export"
+version = "0.0.0"
+description = "MaAI VAP v3 small をブラウザ用のストリーミングONNXに変換する"
+requires-python = ">=3.11,<3.14"
+dependencies = ["torch>=2.6", "einops>=0.7", "numpy", "onnx", "onnxruntime", "onnxscript", "soundfile", "huggingface-hub"]

@@ -2,6 +2,8 @@
 
 話し終わりを予測するモデル([MaAI](https://github.com/MaAI-Kyoto/MaAI) VAP v3 small)を使った、音声会話と文字起こしのデモです。VAPが80ミリ秒ごとに「話し終わったか、まだ続くか」を予測して発話を区切り、[chibi-asr](https://github.com/simulacra-inc/chibi-asr) で文字起こしします。「AIと話す」では、[chibi-llm](https://github.com/simulacra-inc/chibi-llm) で返答を生成して [chibi-tts](https://github.com/simulacra-inc/chibi-tts) で音声に変換し、互いに話しながら相手の声も聞ける会話ができます。推論はすべてブラウザ内(WebAssembly、1スレッド)で行われ、音声が外部に送信されることはありません。
 
+デモページ: https://maai-vap-chibi-asr-demo.pages.dev/
+
 ## ローカルでの実行
 
 ```sh
